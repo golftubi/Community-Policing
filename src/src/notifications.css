@@ -1,0 +1,124 @@
+/* ---------- GPS banner (report forms) ---------- */
+.gps-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--hairline);
+  background: var(--panel-raised);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.gps-banner-ok { border-color: var(--teal); }
+.gps-banner-warn { border-color: var(--amber); }
+.gps-banner-bad { border-color: var(--red); }
+.gps-banner-body { flex: 1; min-width: 0; }
+.gps-banner-title { font-weight: 600; color: var(--paper); }
+.gps-banner-sub { color: var(--paper-dim); font-size: 12px; margin-top: 2px; }
+.gps-banner button {
+  flex-shrink: 0;
+  background: none;
+  border: 1px solid var(--hairline);
+  color: var(--paper);
+  padding: 7px 12px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.gps-pulse { animation: gps-pulse 1.2s ease-in-out infinite; }
+@keyframes gps-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+
+/* ---------- Routing badges (incident cards) ---------- */
+.route-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--paper-dim); }
+.route-ok { color: var(--teal); border-color: var(--teal); }
+.route-warn { color: var(--amber); border-color: var(--amber); }
+.route-bad { color: var(--red); border-color: var(--red); }
+.notice-bar { border: 1px solid var(--teal); background: var(--panel-raised); padding: 12px 14px; font-size: 13px; margin-bottom: 16px; }
+
+/* ---------- Notification bell + panel ---------- */
+.notif-bell {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  z-index: 70;
+}
+.notif-bell-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel-raised);
+  border: 1px solid var(--hairline);
+  color: var(--paper);
+  font-size: 19px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.notif-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--red);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.notif-panel {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  width: min(400px, calc(100vw - 28px));
+  max-height: calc(100dvh - 140px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+  z-index: 70;
+}
+.notif-panel-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--hairline); }
+.notif-panel-head h3 { margin: 0; font-family: var(--font-display); font-size: 15px; }
+.notif-link { background: none; border: none; color: var(--amber); font-size: 12px; cursor: pointer; }
+.notif-perm { padding: 10px 14px; border-bottom: 1px solid var(--hairline); font-size: 12px; color: var(--paper-dim); display: flex; align-items: center; gap: 10px; }
+.notif-perm button { background: var(--amber); color: var(--ink); border: none; padding: 7px 12px; font-weight: 600; font-size: 12px; cursor: pointer; }
+.notif-list { overflow-y: auto; }
+.notif-item { padding: 12px 14px; border-bottom: 1px solid var(--hairline); cursor: pointer; border-left: 3px solid transparent; }
+.notif-item-unread { background: var(--panel-raised); border-left-color: var(--amber); }
+.notif-item-critical { border-left-color: var(--red); }
+.notif-item-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.notif-item-msg { font-size: 12px; color: var(--paper-dim); line-height: 1.45; }
+.notif-item-time { font-size: 11px; color: var(--paper-dim); margin-top: 4px; font-family: var(--font-mono); }
+.notif-empty { padding: 28px 14px; text-align: center; color: var(--paper-dim); font-size: 13px; }
+
+/* Keep page content clear of the fixed bell */
+.topbar { padding-right: 56px; }
+@media (max-width: 760px) {
+  .main { padding-top: 64px; }
+}
+
+/* ---------- Push section + install guide ---------- */
+.push-box { padding: 12px 14px; border-bottom: 1px solid var(--hairline); display: flex; flex-direction: column; gap: 8px; }
+.push-title { font-size: 12px; font-weight: 600; letter-spacing: 0.04em; color: var(--paper-dim); text-transform: uppercase; }
+.push-sub { font-size: 12px; color: var(--paper-dim); line-height: 1.5; }
+.push-ok { font-size: 13px; color: var(--teal); }
+.push-msg { font-size: 12px; color: var(--amber); line-height: 1.5; }
+.push-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.push-actions button { background: var(--amber); color: var(--ink); border: none; padding: 9px 14px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.push-actions button:disabled { opacity: 0.6; cursor: default; }
+.push-actions .push-secondary { background: none; color: var(--paper); border: 1px solid var(--hairline); font-weight: 500; }
+.push-box .notif-link { align-self: flex-start; padding: 0; }
+.guide-modal { max-width: 560px; }
+.guide-section { border: 1px solid var(--hairline); padding: 14px 16px; margin-bottom: 14px; }
+.guide-current { border-color: var(--amber); }
+.guide-section h3 { margin: 0 0 8px; font-family: var(--font-display); font-size: 15px; }
+.guide-section ol { margin: 0; padding-left: 20px; font-size: 13px; line-height: 1.7; }
+.guide-note { font-size: 12px; color: var(--paper-dim); line-height: 1.55; margin: 8px 0 0; }
+.guide-btn { background: var(--amber); color: var(--ink); border: none; padding: 5px 10px; font-weight: 600; font-size: 12px; cursor: pointer; margin-left: 6px; }
