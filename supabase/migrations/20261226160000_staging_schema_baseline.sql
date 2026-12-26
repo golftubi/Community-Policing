@@ -2,6 +2,7 @@
 -- Generated 2026-12-26 for isolated staging only.
 -- No production data, auth users, secrets, policies, or client grants included.
 -- RLS is enabled on every public application table; anon/authenticated table and sequence grants are revoked.
+-- Unique indexes are created before foreign keys to satisfy referenced-key dependencies.
 
 create schema if not exists private;
 
@@ -692,8 +693,6 @@ alter table public.plate_scan add constraint plate_scan_status_check CHECK (stat
 
 alter table public.profiles add constraint profiles_access_scope_check CHECK (access_scope = ANY (ARRAY['full'::text, 'department'::text, 'officer'::text]));
 
-alter table public.profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
-
 alter table public.profiles add constraint profiles_org_level_check CHECK (org_level = ANY (ARRAY['State'::text, 'Division'::text, 'Command'::text]));
 
 alter table public.profiles add constraint profiles_pkey PRIMARY KEY (id);
@@ -708,13 +707,9 @@ alter table public.push_delivery_log add constraint push_delivery_log_pkey PRIMA
 
 alter table public.push_delivery_log add constraint push_delivery_log_status_check CHECK (status = ANY (ARRAY['queued'::text, 'sent'::text, 'failed'::text, 'expired'::text]));
 
-alter table public.push_delivery_log add constraint push_delivery_log_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES push_subscription(id) ON DELETE SET NULL;
-
 alter table public.push_subscription add constraint push_subscription_endpoint_key UNIQUE (endpoint);
 
 alter table public.push_subscription add constraint push_subscription_pkey PRIMARY KEY (id);
-
-alter table public.push_subscription add constraint push_subscription_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 alter table public.reward_points add constraint reward_points_participant_type_check CHECK (participant_type = ANY (ARRAY['Citizen'::text, 'Officer'::text]));
 
@@ -789,6 +784,12 @@ CREATE INDEX officer_division_id_idx ON public.officer USING btree (division_id)
 CREATE INDEX push_delivery_log_notification_idx ON public.push_delivery_log USING btree (notification_id);
 
 CREATE INDEX push_subscription_user_idx ON public.push_subscription USING btree (user_id);
+
+alter table public.profiles add constraint profiles_id_fkey FOREIGN KEY (id) REFERENCES auth.users(id) ON DELETE CASCADE;
+
+alter table public.push_delivery_log add constraint push_delivery_log_subscription_id_fkey FOREIGN KEY (subscription_id) REFERENCES push_subscription(id) ON DELETE SET NULL;
+
+alter table public.push_subscription add constraint push_subscription_user_id_fkey FOREIGN KEY (user_id) REFERENCES auth.users(id) ON DELETE CASCADE;
 
 alter table public."case" enable row level security;
 
