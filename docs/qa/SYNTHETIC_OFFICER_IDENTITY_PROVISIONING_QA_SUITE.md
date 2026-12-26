@@ -99,20 +99,20 @@ After the suite, reconcile:
 ### SR-01 — Provisioner lifecycle is an external privileged operation
 There is no public appointment/revocation RPC. This is fail-closed today because the allowlist is empty, but the approved administrative mechanism, approver identity, dual control, and audit trail for appointments/revocations must be documented before any real appointment. Do not improvise by granting client table access.
 
-### SR-02 — Pending requests have no expiry or cancellation workflow
-A pending identity link can remain indefinitely. Define a request expiry and cancellation/rejection process before operational rollout. Expiry must be enforced server-side and must leave an audit event; do not silently delete the pending link.
+### SR-02 — Pending link expiry is lazy
+A pending identity link expires after 72 hours, and activation enforces the expiry and writes an audit event. There is no scheduled expiry worker, so the status may continue to display pending until an activation attempt triggers the expired transition. Decide whether a scheduled worker is operationally required; do not weaken the activation-time check.
 
-### SR-03 — Requestor status at approval time is not revalidated
-Activation verifies that the approving actor is an active provisioner and differs from the original requestor. It does not verify that the requestor remains an active provisioner at approval time. Decide whether revoking the requestor should invalidate outstanding requests; if yes, enforce that server-side and add a negative test.
+### SR-03 — Requestor status at approval time
+The hardened activation, revocation approval, and revocation cancellation paths revalidate that the original requestor remains an active, writable provisioner. IDP-032/033 and the additional revocation-cancellation tests must prove this at runtime.
 
-### SR-04 — Suspension/revocation is single-provisioner
-The status-change RPC permits any active provisioner to suspend or revoke a pending/active/suspended link with a reason. Confirm whether this is the intended emergency-control policy or whether revocation requires a second approver. Document the decision and test it.
+### SR-04 — Suspension and permanent revocation have different controls
+Emergency suspension is single-provisioner by design. Permanent revocation requires a distinct second provisioner through the request/approval workflow. Direct status-change revocation is denied. Runtime tests must prove both paths.
 
 ### SR-05 — No reactivation or replacement workflow
 Suspended/revoked links cannot be reactivated through the current RPC, and unique identity constraints prevent a second link for the same Auth user/officer. This is safely restrictive but requires an approved recovery/replacement workflow before operational use. Do not bypass constraints manually.
 
-### SR-06 — Reason codes are free text
-The RPCs require nonblank reasons but do not enforce a controlled reason-code vocabulary or maximum length. Define an approved reason taxonomy and server-side validation before production use.
+### SR-06 — Controlled reason taxonomy
+The RPCs enforce the approved reason-code allowlist, a 500-character note limit, and a mandatory nonblank note for `other_approved`. Runtime negative tests must prove each constraint.
 
 ### SR-07 — SECURITY DEFINER RPCs need behavioural proof
 The empty search_path and execute grants are necessary but not sufficient. The suite must prove caller identity is derived from `auth.uid()`, private table access cannot be bypassed, target IDs cannot be used to exceed authority, and failed calls leave no partial state.
@@ -174,3 +174,33 @@ All reason codes must be one of `new_officer_account`, `identity_correction`, `a
 For IDP-035/036, use `request_officer_identity_revocation` and `approve_officer_identity_revocation`; direct `change_officer_identity_status(...,'revoked',...)` must be denied. For IDP-037, use the status-change RPC with `'suspended'`.
 
 Do not execute any test until the governance and synthetic-fixture preconditions in sections 3 and 8 are satisfied.
+
+
+## 11. Revocation cancellation and current implementation alignment
+
+The staging migration `20261226183501_staging_officer_identity_revocation_cancellation` adds `cancelled_by` and `cancelled_at` to revocation action requests and the RPC:
+
+`cancel_officer_identity_revocation(action_request_id, reason_code, reason_note)`
+
+The cancellation RPC requires a different active provisioner from the original requester, revalidates the original requester remains active and writable, locks the identity row before the action-request row, records cancellation actor/time, and writes an immutable `identity_revocation_cancelled` event. The RPC is SECURITY DEFINER with an empty search_path and is executable by authenticated callers only; the internal provisioner check remains mandatory.
+
+Add these runtime cases:
+
+| ID | Scenario | Action | Expected result |
+|---|---|---|---|
+| IDP-041 | Revocation cancellation by requester | Provisioner A requests permanent revocation; A attempts cancellation | Denied; action remains pending; no cancellation event |
+| IDP-042 | Revocation cancellation by distinct provisioner | A requests revocation; active B cancels with valid reason | Action becomes cancelled; cancelled_by/time match B; exactly one immutable cancellation event |
+| IDP-043 | Cancelled revocation cannot be approved | A requests; B cancels; C attempts approval | Approval denied; identity remains in its prior state; no approval event |
+| IDP-044 | Revocation cancellation after requester deactivation/read-only | A requests; revoke A's provisioner status or make A read-only; B attempts cancellation | Denied; action remains pending; no cancellation event |
+| IDP-045 | Concurrent approval versus cancellation | A requests; B and C concurrently attempt approval and cancellation | Exactly one terminal action outcome; identity state and audit events agree; no duplicate terminal events or partial state |
+
+All test cases remain blocked until formal appointment authority and synthetic fixtures are approved. Do not insert provisioner rows directly to bypass the appointment process.
+
+## 12. Updated current status
+
+- Revocation cancellation RPC: applied and catalog-verified in staging.
+- Revocation cancellation actor/time fields and consistency constraint: applied and catalog-verified.
+- Current revocation cancellation runtime tests IDP-041 to IDP-045: not executed.
+- Provisioner allowlist: empty.
+- Auth users, officer links, identity events, and action requests: zero.
+- Production: untouched; no deployment.
