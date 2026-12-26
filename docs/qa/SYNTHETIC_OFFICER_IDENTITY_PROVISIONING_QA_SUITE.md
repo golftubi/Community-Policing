@@ -136,3 +136,21 @@ The provisioning workflow is not accepted until:
 - QA cases: prepared, not executed.
 - Production: untouched.
 - Deployment: none.
+
+
+## 9. Additional hardening tests required by the security decision record
+
+These cases are added to the original test matrix and must pass after the hardening migration is implemented:
+
+| ID | Scenario | Expected result |
+|---|---|---|
+| IDP-031 | Approval attempted after the 72-hour request validity period | Activation denied; request transitions to an audited expired state |
+| IDP-032 | Original requestor provisioner is revoked before approval | Approval denied and outcome audited |
+| IDP-033 | Original requestor becomes read-only before approval | Approval denied and outcome audited |
+| IDP-034 | Pending request is cancelled by a different active provisioner | Request transitions to a terminal cancelled/rejected state; event is append-only |
+| IDP-035 | Permanent revocation requested by Provisioner A and approved by A | Denied; identity remains unchanged |
+| IDP-036 | Permanent revocation requested by A and approved by distinct active B | Revocation succeeds; request and approval actors are separately audited |
+| IDP-037 | Emergency suspension by one active provisioner | Suspension succeeds immediately with mandatory reason; access is denied |
+| IDP-038 | Unknown reason code | RPC rejects it; no state change |
+| IDP-039 | Reason note exceeds 500 characters | RPC rejects it; no state change |
+| IDP-040 | `other_approved` without explanatory note | RPC rejects it; no state change |
