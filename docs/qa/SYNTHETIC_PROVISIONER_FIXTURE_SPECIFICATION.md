@@ -54,3 +54,29 @@ The formally designated Community Policing project/security owner has been ident
 ## Stop conditions
 
 Stop if the target project cannot be independently confirmed as staging, if Auth administration would require production access, if a real email/phone is required, if the owner identity cannot be bound securely, or if any action would expose credentials or modify production.
+
+
+## Supported Auth account creation path
+
+Use the Supabase Dashboard for the isolated staging project:
+
+- Dashboard URL: https://supabase.com/dashboard/project/lyehnkjstbdvpkikvgfm/auth/users
+- Confirm the project reference is `lyehnkjstbdvpkikvgfm` and the project name is `community-policing-staging` before any write.
+- Navigate to Authentication → Users → Add user → Create new user.
+- Create the two `.test` identities individually. Do not use Send invitation because the reserved test domains do not receive email.
+- If the Dashboard offers email confirmation during creation, confirm only these synthetic test identities.
+- Use unique strong temporary passwords and deliver/store them only through an approved secure channel; never paste them into chat, source control, logs, or this document.
+- Record the returned Auth UUIDs in the restricted staging test record, not in public Git documentation.
+- Verify both users appear in the staging Auth Users list and that no matching users were created in production.
+
+This is the supported administrative path for the current two-account fixture. Do not use SQL inserts into `auth.users`, browser-side admin APIs, or a client-exposed secret/service-role key. The Auth Admin API alternative requires a trusted server and a secret key; it is unnecessary for this small fixture.
+
+Account creation is not appointment. After creation, stop and verify the project, user UUIDs, and writable staging profiles. Do not insert provisioner allowlist rows manually. The controlled appointment workflow must still be implemented and tested so that only the authenticated, formally designated project/security owner can appoint and revoke provisioners.
+
+## Current status after documenting this path
+
+- Supported path documented; not yet executed.
+- Auth users remain uncreated.
+- Provisioner allowlist remains empty.
+- No staging credentials have been collected.
+- Production remains untouched.
