@@ -20,10 +20,10 @@ Only synthetic data may be used. Do not copy production Auth users, officer reco
 - `private.officer_auth_identity`: one-to-one Auth-user/officer link with pending/active/suspended/revoked lifecycle.
 - `public.request_officer_identity_link(auth_user_id, officer_id, reason_code)`: creates a pending link for an existing Auth user/profile and active officer.
 - `public.activate_officer_identity_link(auth_user_id, reason_code)`: requires an active provisioner other than the requestor; rechecks active personnel and non-read-only target profile.
-- `public.change_officer_identity_status(auth_user_id, new_status, reason_code)`: suspends or revokes a pending/active/suspended link.
+- `public.change_officer_identity_status(auth_user_id, new_status, reason_code, reason_note)`: emergency suspension only; direct revocation is denied.
 - `public.submit_officer_incident_intake(...)`: separate officer intake RPC; requires active linked identity and is not a provisioning function.
 
-The three provisioning RPCs are SECURITY DEFINER with an empty search_path. Their execute grants are intended for authenticated callers only. Private tables have RLS enabled and no client/service-role table grants.
+The lifecycle RPCs are SECURITY DEFINER with an empty search_path. Their execute grants are restricted to authenticated callers; each RPC performs its own active-provisioner check. Private tables have RLS enabled and no client/service-role table grants.
 
 ## 3. Preconditions and synthetic fixture
 
@@ -62,7 +62,7 @@ If any precondition is missing, stop. Do not work around a missing appointment b
 | IDP-016 | Missing approval reason | B attempts activation with blank reason | Rejected; link remains pending |
 | IDP-017 | Suspend active identity | Active provisioner suspends U-A with reason | Link status suspended; suspension timestamp and event recorded |
 | IDP-018 | Suspended identity cannot submit | Suspended U-A calls officer incident intake | Denied; no intake row or review event |
-| IDP-019 | Revoke identity | Active provisioner revokes a pending or active synthetic link with reason | Link status revoked; revocation timestamp and event recorded |
+| IDP-019 | Revoke identity | Provisioner A requests revocation; distinct active Provisioner B approves | Link status revoked; revocation timestamp and request/approval events recorded |
 | IDP-020 | Revoked identity cannot submit | Revoked U-A calls officer incident intake | Denied; no intake row or review event |
 | IDP-021 | Invalid status transition | Attempt status `active`, `pending`, or arbitrary text through change-status RPC | Rejected; no state change |
 | IDP-022 | Missing status-change reason | Suspend/revoke with blank reason | Rejected; no state change |
