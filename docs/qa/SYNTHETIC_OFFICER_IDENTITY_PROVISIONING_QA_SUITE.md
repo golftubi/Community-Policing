@@ -154,3 +154,23 @@ These cases are added to the original test matrix and must pass after the harden
 | IDP-038 | Unknown reason code | RPC rejects it; no state change |
 | IDP-039 | Reason note exceeds 500 characters | RPC rejects it; no state change |
 | IDP-040 | `other_approved` without explanatory note | RPC rejects it; no state change |
+
+
+## 10. Post-migration execution notes
+
+The staging hardening migration is now applied. The current RPC signatures are:
+
+- `request_officer_identity_link(auth_user_id, officer_id, reason_code, reason_note)`
+- `activate_officer_identity_link(auth_user_id, reason_code, reason_note)`
+- `cancel_officer_identity_link(auth_user_id, reason_code, reason_note)`
+- `change_officer_identity_status(auth_user_id, new_status, reason_code, reason_note)` — `new_status` must be `suspended`; direct `revoked` is denied.
+- `request_officer_identity_revocation(auth_user_id, reason_code, reason_note)`
+- `approve_officer_identity_revocation(action_request_id, reason_code, reason_note)`
+
+All reason codes must be one of `new_officer_account`, `identity_correction`, `account_replacement`, `security_review`, `personnel_status_change`, `administrative_error`, or `other_approved`. Notes are limited to 500 characters; `other_approved` requires a nonblank note.
+
+**Expiry nuance:** expiry is enforced by the activation RPC. An expired request is transitioned to `expired` and audited when an approval attempt is made after its expiry timestamp. No scheduled background expiry worker is installed in this phase. Test IDP-031 must therefore attempt activation after expiry and assert that the RPC returns false, the row becomes `expired`, and one expiry event is recorded.
+
+For IDP-035/036, use `request_officer_identity_revocation` and `approve_officer_identity_revocation`; direct `change_officer_identity_status(...,'revoked',...)` must be denied. For IDP-037, use the status-change RPC with `'suspended'`.
+
+Do not execute any test until the governance and synthetic-fixture preconditions in sections 3 and 8 are satisfied.
