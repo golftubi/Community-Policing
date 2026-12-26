@@ -1,6 +1,6 @@
 # Officer Identity Provisioner Appointment and Staging QA Runbook
 
-**Status:** Prepared; blocked pending written authority approval  
+**Status:** Appointing authority designated; operational appointment and QA approvals still pending  
 **Environment:** isolated Supabase staging project `community-policing-staging` (`lyehnkjstbdvpkikvgfm`)  
 **Branch:** `qa/staging-recovery`  
 **Production:** out of scope; no production users, records, credentials, or secrets may be used.
@@ -13,15 +13,15 @@ This runbook defines the governance gate and safe execution sequence for appoint
 
 Before any staging account or provisioner is created, the project/security owner must record:
 
-1. The named office or role that has authority to appoint and revoke identity provisioners for this application.
-2. The named approving official or formally delegated role exercising that authority.
+1. **Appointing authority designated:** the user acting as the Community Policing project/security owner is the authority permitted to appoint and revoke the two staging identity provisioners.
+2. The authority must explicitly approve the individual synthetic principals, appointment mechanism, and test window before any account or provisioner is created. This designation does not itself appoint either provisioner or authorize production changes.
 3. The approved staging-only test window and explicit confirmation that the approval does not authorize production changes.
 4. The two synthetic provisioner labels (A and B), with confirmation they are separate people/test principals and will use separate authenticated sessions.
 5. The synthetic officer and target-user fixture plan.
 6. The person responsible for independent QA evidence review.
 7. The approved retention and cleanup treatment for synthetic Auth users, officer rows, links, and immutable audit events.
 
-If the authority or delegation is unclear, stop. Do not infer authority from a dashboard role, database role, job title, or access to the Supabase project.
+The appointing authority is now identified in this project record. All other approvals and controls remain mandatory. Do not infer operational permission from a dashboard role, database role, job title, or access to the Supabase project.
 
 ## 3. Separation of duties
 
@@ -92,7 +92,7 @@ Stop immediately if:
 
 ## 8. Current status
 
-- Appointing authority: not formally designated in this project record.
+- Appointing authority: designated — user acting as Community Policing project/security owner; no provisioners appointed.
 - Appointment procedure: pending approval.
 - Provisioner allowlist: empty.
 - Synthetic Auth users: none created.
@@ -104,8 +104,8 @@ Stop immediately if:
 
 ## 9. Approval record (to be completed by the authorised project/security owner)
 
-- Appointing office/role: **PENDING**
-- Approving official/delegation: **PENDING**
+- Appointing office/role: **Community Policing project/security owner (user-designated)**
+- Approving official/delegation for each actual appointment: **PENDING explicit approval**
 - Staging test window: **PENDING**
 - Provisioner A synthetic principal: **PENDING**
 - Provisioner B synthetic principal: **PENDING**
