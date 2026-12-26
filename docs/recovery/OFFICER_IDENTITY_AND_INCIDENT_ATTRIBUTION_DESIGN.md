@@ -129,14 +129,16 @@ GPS is useful evidence but is not proof of truth: device location can be inaccur
 ### 4.3 Geographic boundary dependency
 
 Before automatic geographic authorization:
-- Use official Lagos State Government sources for the authoritative state, division and 57 LG/LCDA boundary reference, in conjunction with GPS captured at incident intake.
-- The precise official dataset, issuing agency/portal, approval owner, publication date and update cadence must be identified and documented before loading it; do not substitute an unofficial map or inferred boundary.
-- Verify source provenance, date, coordinate reference system, topology, coverage gaps and overlaps; obtain operational/legal approval for the selected dataset.
-- Record a version/hash and approval provenance for every boundary dataset release.
-- Confirm each command belongs to exactly one of the five divisions.
-- Use point-in-polygon against approved boundaries, not a centroid-distance guess.
-- Capture GPS accuracy/quality metadata and a landmark name/description (and a controlled landmark reference if an approved registry is later available). Define acceptable GPS accuracy thresholds through operational validation; do not invent a numeric threshold in this design.
-- Resolve boundary-edge points, GPS uncertainty regions intersecting multiple polygons, offshore/out-of-state points, missing landmarks where corroboration is required, and GPS/address/landmark conflicts to a restricted review queue.
+- Obtain the official state, five-division and 57-LG/LCDA boundary reference from the appropriate Lagos State Government authority. The Office of the State Surveyor-General and its boundary/GIS functions are the recommended first technical contact; the exact issuing unit and dataset must be confirmed directly.
+- Do not substitute an unofficial map, commercial map boundary or inferred polygon for the approved administrative dataset.
+- Verify source provenance, publication date, coordinate reference system, topology, coverage gaps and overlaps; obtain documented State operational/legal approval before loading it.
+- Record dataset version, cryptographic hash, source, approval, effective date and import timestamp. Retain prior versions so historical incident attribution can be reproduced.
+- Confirm each of the 57 commands belongs to exactly one of the five divisions.
+- Use point-in-polygon against approved boundaries, not centroid-distance assignment.
+- Capture GPS coordinates, reported horizontal accuracy, capture timestamp and available device/location-quality metadata. Treat client/device GPS as evidence, not unforgeable proof.
+- Capture a nearby landmark name/description and type (for example road junction, school, hospital, police facility, market, bus stop or bridge), plus descriptive address. A photograph may be optional where lawful, safe and operationally appropriate. Never require an officer to approach a dangerous scene to obtain a landmark/photo.
+- Use these provisional staging-pilot thresholds, subject to field validation on representative devices and locations before production adoption: 0–15 m = high-confidence candidate; greater than 15 m through 50 m = provisional and requires corroboration; greater than 50 m or missing/unreliable accuracy = manual geographic verification. These thresholds do not override boundary ambiguity or landmark/address conflict.
+- Resolve boundary-edge points, GPS uncertainty regions intersecting multiple polygons, offshore/out-of-state points, and GPS/address/landmark conflicts to a restricted review queue. A missing landmark should trigger review where the location cannot otherwise be corroborated; it should not prevent urgent report receipt.
 - Do not invent polygons from names, centroids or text descriptions, and do not let a landmark override the approved boundary.
 - The current staging inventory does not establish that PostGIS or verified command polygons are available. Extension availability and boundary data must be checked before implementation.
 
@@ -156,7 +158,9 @@ Transitions:
 - Confirmed scope cannot be changed by the submitting officer.
 - A correction to a confirmed location requires a new audited review event; never silently rewrite the original location/scope history.
 
-The exact status values and reviewer authority must be finalized before a migration. Existing `routing_confirmed` is not by itself sufficient unless its setting is backed by the verified process above.
+Recommended review chain: designated Command Operations reviewer for ordinary within-command cases; designated Divisional Operations reviewer for cross-command or disputed cases within the division; State Operations for cross-division or exceptional cases. Technical boundary-data or GIS interpretation disputes escalate to the State-approved GIS/boundary custodian. These are workflow responsibilities, not new unrestricted roles; actual appointments and delegated permissions must be configured before activation. Intelligence-sensitive content remains governed by Intelligence access rules; geographic review alone grants no access to intelligence material.
+
+The exact status values and reviewer appointments/permissions must be finalized before a migration. Existing `routing_confirmed` is not by itself sufficient unless its setting is backed by the verified process above.
 
 ### 4.5 Safe visibility before scope confirmation
 
@@ -167,7 +171,7 @@ Recommended pattern:
 - Intake is accessible only to the trusted intake service and specifically delegated reviewers.
 - On confirmation, trusted code creates/promotes the incident into `public.incident` with canonical `division_id`, `command_id`, department, `reporter_officer_id` and `created_by`.
 - If the existing public incident table must be used as the intake store, pending rows must have a dedicated state and explicit policies that deny ordinary principals until scope is confirmed. No NULL-scope global fallback.
-- The chosen design must preserve report receipt time and evidence/audit trail across promotion.
+- The chosen design must preserve report receipt time and evidence/audit trail across promotion. Urgent reports must be accepted even when GPS or connectivity is unavailable; they remain restricted pending verification. Any offline receipt/sync mechanism must undergo separate security testing.
 
 ### 4.6 Department attribution
 
@@ -245,6 +249,8 @@ No SQL is applied by this document. After the design is approved, the likely add
 - Officer lifecycle timestamps/status if existing `officer.status` is insufficient.
 - A restricted incident intake table or protected intake state/fields.
 - Explicit incident attribution provenance: `scope_status`, `scope_source`, `scope_confirmed_by`, `scope_confirmed_at`, `boundary_dataset_version`, `received_at`.
+- Versioned boundary-dataset registry with approval provenance and effective dates; incident scope history must retain the exact dataset version used at confirmation and must not be silently recalculated when a newer boundary release is loaded.
+- GPS quality and landmark corroboration fields, including captured accuracy, capture time, landmark description/type and reviewer disposition.
 - Typed reporter/officer relationship constraints for `incident.reporter_officer_id`.
 - Verified command boundary storage after the approved geospatial extension/data source is confirmed.
 - Immutable incident scope history table or append-only review events to preserve corrections and reassignment history.
@@ -287,22 +293,24 @@ Do not add NOT NULL/FK constraints to existing legacy columns until a trusted ma
 
 ## 8. Implementation order
 
-1. Identify and approve the exact official Lagos State boundary dataset, its issuing authority, approval owner, version and update cadence; validate coverage of all 57 commands and five divisions.
-2. Define GPS capture/quality requirements and the landmark capture/corroboration standard; validate accuracy thresholds operationally.
-3. Decide which trusted role/team reviews unresolved incident locations.
-3. Confirm the incident operational-department classification/routing rule.
-4. Implement the private officer identity mapping and controlled provisioning service on staging.
-5. Implement incident intake and attribution workflow on staging.
-6. Add real synthetic Auth users through the trusted provisioning route.
-7. Run identity, routing, RLS, API, Realtime and adversarial tests.
-8. Only after passing, prepare a separately reviewed production promotion package.
+1. Identify the exact official Lagos State boundary dataset and issuing unit; obtain documented approval, version/effective date and update cadence, then validate coverage and topology for all 57 commands and five divisions.
+2. Check staging geospatial capability (including PostGIS availability) and prepare a controlled, versioned boundary import; do not fabricate missing polygons.
+3. Implement GPS and landmark capture, the provisional pilot accuracy bands, restricted pending-location intake and append-only attribution history on staging.
+4. Implement the recommended Operations review workflow: Command Operations → Divisional Operations → State Operations, with GIS/boundary-custodian escalation. Keep actual appointments and grants inactive until formally designated.
+5. Confirm the incident operational-department classification/routing rule and the handling of multi-department incidents.
+6. Implement the private officer identity mapping and controlled provisioning service on staging.
+7. Implement incident intake, attribution and promotion workflow on staging.
+8. Add synthetic Auth users only through a trusted provisioning route, if the available staging tooling supports it safely.
+9. Run identity, GPS/landmark, boundary, routing, RLS, API, Realtime and adversarial tests, including urgent offline/no-GPS submissions.
+10. Only after passing, prepare a separately reviewed production promotion package; no production change occurs without separate approval.
 
-## 9. Explicit unresolved decisions
+## 9. Remaining dependencies and decisions
 
-These decisions must not be invented:
-- The exact official Lagos State boundary dataset/issuing authority, approval owner and update cadence (the required source class is confirmed, but the precise dataset is not yet identified).
-- Which role/team handles pending or conflicting incident locations.
-- The operational GPS accuracy threshold and whether a maintained/approved landmark registry exists; GPS plus landmark corroboration is confirmed, but these implementation details remain open.
+The owner has approved the recommended operating direction. The following implementation dependencies remain open and must not be assumed complete:
+- Exact official Lagos State boundary dataset, issuing unit, approval owner, publication/effective date and update cadence; the State Surveyor-General's boundary/GIS function is the recommended first contact, not yet a verified dataset acquisition.
+- Named Command, Divisional and State Operations reviewers and their formal delegated permissions; the escalation model is recommended, but individual appointments have not been supplied.
+- Field validation and formal approval of the provisional GPS accuracy bands before production use.
+- Whether an official/maintained landmark registry exists; until confirmed, capture descriptive landmark details and corroborate them during review.
 - Whether the current routing algorithm can be retained as a suggestion-only candidate resolver or must be replaced.
 - Which incident categories map to which operational department, including ambiguous/multi-department incidents.
 - Whether the officer's reporter identity/contact details are visible to the receiving command by default or only to assigned reviewers.
