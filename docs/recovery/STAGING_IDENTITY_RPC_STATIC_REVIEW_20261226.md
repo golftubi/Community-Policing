@@ -14,7 +14,7 @@ Read-only catalog review of the isolated Supabase staging project `lyehnkjstbdvp
 - The revocation approval RPC previously locked the action-request row before the identity row, while revocation request creation locks the identity row before inserting the action request. This inconsistent lock order presented a potential deadlock under concurrency.
 
 ## Remediation applied
-Migration `20261226193000_staging_identity_rpc_overload_and_lock_order_fix`:
+Migration `20261226183313_staging_identity_rpc_overload_and_lock_order_fix`:
 1. Dropped superseded signatures:
    - `request_officer_identity_link(uuid, uuid, text)`
    - `activate_officer_identity_link(uuid, text)`
