@@ -28,10 +28,14 @@ Post-migration catalog inspection confirmed only the current RPC signatures rema
 ## Remaining limitations / not signed off
 - No runtime authenticated tests or concurrency stress tests were run because no approved provisioners or synthetic Auth accounts exist.
 - Expiry is enforced at activation time; there is no scheduled expiry worker. Expired requests may remain labelled pending until an activation attempt records the expired transition.
-- Revocation action requests have a cancelled state but no cancellation RPC yet; this is a lifecycle completeness item.
+- Revocation-request cancellation is now implemented: a different active provisioner must cancel, the original requester must remain active, the identity and action rows are locked in the consistent order, cancellation actor/time are stored, and an immutable audit event is written.
 - No reactivation/recovery workflow exists. Do not reuse a revoked identity record for a replacement account without an approved recovery design.
 - Provisioner appointment/removal authority and operational procedure remain unapproved. The provisioner allowlist remains empty.
 - SECURITY DEFINER warnings remain subject to authenticated integration tests and formal review.
 
 ## Result
 Static review remediation applied to staging only. The officer identity provisioning workflow is **not production-ready and not signed off**. Next gate: approve the appointing authority and test identities, then execute the synthetic authenticated QA suite and concurrency tests in staging.
+
+
+## Revocation cancellation follow-up
+Migration `20261226183501_staging_officer_identity_revocation_cancellation` adds cancellation actor/time fields and a consistency constraint, plus `public.cancel_officer_identity_revocation(uuid,text,text)`. Cancellation requires a different active provisioner from the requester, revalidates the requester remains active/writable, follows identity-then-action lock ordering, and writes an immutable event. Runtime tests remain pending; the allowlist remains empty.
