@@ -117,25 +117,27 @@ A field officer may report an incident occurring outside their own command. The 
 
 ### 4.2 Trust levels for location evidence
 
-Treat each location source as evidence with a trust level:
+Treat each location source as evidence with a trust level, using the owner's confirmed standard: **official Lagos State boundary information + GPS + landmark corroboration**.
 
-1. **Verified boundary resolution** — coordinates intersect exactly one approved command boundary and its parent division. This is the preferred automatic scope source once authoritative boundary data exists.
-2. **Supervisor-confirmed location** — a delegated reviewer confirms the command/division based on validated incident details; record reviewer, timestamp and reason.
-3. **Provisional location** — device GPS, manually entered address, LGA text or nearest-centroid calculation suggests a location but does not prove it.
-4. **Unresolved/conflicting** — missing coordinates, poor GPS accuracy, outside Lagos boundary, multiple candidate boundaries, conflicting address/GPS, spoofing indicators or unavailable reference data.
+1. **Verified boundary resolution** — device or independently captured coordinates are tested against the approved Lagos State boundary dataset and the approved command/division polygons. Automatic scope confirmation is permitted only when the point resolves unambiguously to one command and its parent division, and the GPS quality checks pass.
+2. **Landmark corroboration** — capture a recognisable nearby landmark or approved landmark reference alongside the GPS position and descriptive address. Landmark information supports human verification and helps detect inaccurate pins; it does not override official boundaries or independently confer command scope.
+3. **Provisional location** — GPS, landmark, manually entered address, LGA text or nearest-centroid calculation suggests a location but does not yet prove jurisdiction.
+4. **Unresolved/conflicting** — missing or poor-quality GPS, outside-Lagos position, boundary-edge or overlapping candidates, GPS/address/landmark disagreement, spoofing indicators, or unavailable/obsolete boundary reference data.
 
-GPS is useful for routing and evidence but is not proof of truth: device location can be inaccurate or spoofed. A command centroid is not a geographic boundary and nearest-centroid assignment must not authorize access.
+GPS is useful evidence but is not proof of truth: device location can be inaccurate or spoofed. A landmark can be misidentified or shared by more than one area. A command centroid is not a geographic boundary and nearest-centroid assignment must not authorize access.
 
 ### 4.3 Geographic boundary dependency
 
 Before automatic geographic authorization:
-- Obtain an authoritative, legally/operationally approved boundary dataset for all 57 LG/LCDA commands and their five parent divisions.
-- Verify source, date, coordinate reference system, topology, coverage gaps and overlaps.
-- Record a version/hash and approval provenance.
-- Confirm each command belongs to exactly one division.
-- Use point-in-polygon against the approved boundary, not a centroid-distance guess.
-- Resolve boundary-edge points, GPS accuracy radius intersecting multiple polygons, offshore/out-of-state points and overlaps to a manual review queue.
-- Do not invent polygons from names, centroids or text descriptions.
+- Use official Lagos State Government sources for the authoritative state, division and 57 LG/LCDA boundary reference, in conjunction with GPS captured at incident intake.
+- The precise official dataset, issuing agency/portal, approval owner, publication date and update cadence must be identified and documented before loading it; do not substitute an unofficial map or inferred boundary.
+- Verify source provenance, date, coordinate reference system, topology, coverage gaps and overlaps; obtain operational/legal approval for the selected dataset.
+- Record a version/hash and approval provenance for every boundary dataset release.
+- Confirm each command belongs to exactly one of the five divisions.
+- Use point-in-polygon against approved boundaries, not a centroid-distance guess.
+- Capture GPS accuracy/quality metadata and a landmark name/description (and a controlled landmark reference if an approved registry is later available). Define acceptable GPS accuracy thresholds through operational validation; do not invent a numeric threshold in this design.
+- Resolve boundary-edge points, GPS uncertainty regions intersecting multiple polygons, offshore/out-of-state points, missing landmarks where corroboration is required, and GPS/address/landmark conflicts to a restricted review queue.
+- Do not invent polygons from names, centroids or text descriptions, and do not let a landmark override the approved boundary.
 - The current staging inventory does not establish that PostGIS or verified command polygons are available. Extension availability and boundary data must be checked before implementation.
 
 ### 4.4 Intake state machine
@@ -285,8 +287,9 @@ Do not add NOT NULL/FK constraints to existing legacy columns until a trusted ma
 
 ## 8. Implementation order
 
-1. Confirm the authoritative 57-command boundary source and its approval owner.
-2. Decide which trusted role/team reviews unresolved incident locations.
+1. Identify and approve the exact official Lagos State boundary dataset, its issuing authority, approval owner, version and update cadence; validate coverage of all 57 commands and five divisions.
+2. Define GPS capture/quality requirements and the landmark capture/corroboration standard; validate accuracy thresholds operationally.
+3. Decide which trusted role/team reviews unresolved incident locations.
 3. Confirm the incident operational-department classification/routing rule.
 4. Implement the private officer identity mapping and controlled provisioning service on staging.
 5. Implement incident intake and attribution workflow on staging.
@@ -297,8 +300,9 @@ Do not add NOT NULL/FK constraints to existing legacy columns until a trusted ma
 ## 9. Explicit unresolved decisions
 
 These decisions must not be invented:
-- Which official source supplies approved command boundaries, who approves it, and how often it is updated.
+- The exact official Lagos State boundary dataset/issuing authority, approval owner and update cadence (the required source class is confirmed, but the precise dataset is not yet identified).
 - Which role/team handles pending or conflicting incident locations.
+- The operational GPS accuracy threshold and whether a maintained/approved landmark registry exists; GPS plus landmark corroboration is confirmed, but these implementation details remain open.
 - Whether the current routing algorithm can be retained as a suggestion-only candidate resolver or must be replaced.
 - Which incident categories map to which operational department, including ambiguous/multi-department incidents.
 - Whether the officer's reporter identity/contact details are visible to the receiving command by default or only to assigned reviewers.
