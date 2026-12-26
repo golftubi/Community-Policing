@@ -119,7 +119,8 @@ No frontend code is changed by this design document.
 
 - Confirm that “field officers having the least” means the least privilege and access of all officer account tiers. This document adopts that interpretation provisionally.
 - Confirm the exact officer tiers/designations above Field Officer, if any, and which ranks map to them.
-- Decide whether officers can create occurrence-book entries, upload evidence, submit incident reports, update incident status, or only submit field reports for supervisor review.
+- Occurrence-book creation and incident-status changes remain undecided; neither is implied by the confirmed incident-submission permission.
+- Evidence submission is now confirmed as Intelligence-only, as specified in Section 12.
 - Decide whether access is limited to individually assigned tasks or also includes tasks assigned to an officer's active team.
 - Define the supervisor's team/station boundaries and delegation/reassignment powers.
 - Decide whether officers can see limited colleague identity/contact details while on a shared duty.
@@ -137,3 +138,44 @@ Until these decisions are approved, keep officer authority disabled, create no o
 6. Create synthetic officer accounts in isolated staging only.
 7. Run the negative and positive API, RLS, realtime and UI tests above.
 8. Produce a staging sign-off and a separate, reviewed production promotion package. No production changes are implied by staging approval.
+
+
+## 12. Confirmed incident and evidence submission permissions
+
+The following operational rules were explicitly confirmed by the project owner on 26 December 2026. They supersede any earlier undecided wording in this document.
+
+### Incident submission — all officers
+
+- Every authenticated, active officer account may submit a new incident report.
+- This permission applies to field officers and all other officer tiers, regardless of rank or dashboard type.
+- The server must derive the submitting officer identity from the authenticated session and bind authorship to `auth.uid()`.
+- The submission workflow must validate required fields, allowed incident categories, timestamps, location inputs and any attached references.
+- The officer may not choose or alter their own author identity, command, division, department, routing authority, approval state or privileged status through client-supplied fields.
+- Incident submission does not grant unrestricted read access to existing incidents, cases, intelligence records or other officers' submissions.
+- Incident routing, review, escalation, assignment and status changes remain governed by separate authorized workflows.
+- Suspended, deactivated, unlinked or read-only accounts cannot submit.
+
+### Evidence submission — Intelligence officers only
+
+- Only an active officer whose verified operational department is `Intelligence` may submit evidence.
+- Eligibility must be resolved server-side from the trusted officer/profile relationship and approved organizational assignment. A browser-supplied department, role label or dashboard selection is not proof.
+- The Intelligence officer must still satisfy the applicable geographic, case/task assignment and evidence-workflow rules.
+- Evidence submission must bind uploader identity to `auth.uid()`, validate the parent case/incident relationship and preserve chain-of-custody metadata.
+- Evidence submission permission does not imply unrestricted permission to view, edit, delete, export or reassign all evidence.
+- Non-Intelligence officers, including field officers, must be denied evidence submission through direct API, RPC and UI attempts.
+- Suspended, deactivated, unlinked or read-only Intelligence accounts cannot submit.
+
+### Mandatory authorization tests
+
+1. Active field officer can submit a valid incident report.
+2. Active officer from each approved officer tier can submit a valid incident report.
+3. Incident submission records the authenticated officer as author, ignoring/rejecting forged author identifiers.
+4. Officer cannot submit an incident while suspended, deactivated, unlinked or read-only.
+5. Active Intelligence officer can submit evidence only within the approved evidence workflow and scope.
+6. Active non-Intelligence officer is denied evidence submission, including direct API/RPC attempts.
+7. A user cannot gain evidence submission by editing `profiles.department`, `police_role`, `access_scope` or browser payloads.
+8. Evidence parent case/incident references must be valid and within the submitter's permitted scope.
+9. Incident submission does not grant the submitter read access to unrelated incidents or cases.
+10. Evidence submission does not grant unrestricted evidence read, update, delete or export privileges.
+
+These rules are design requirements for isolated staging implementation and testing. They do not authorize production changes or deployment.
