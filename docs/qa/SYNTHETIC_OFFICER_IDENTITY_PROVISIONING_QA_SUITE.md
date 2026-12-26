@@ -1,0 +1,138 @@
+# Staging Officer Identity Provisioning — Synthetic QA Suite
+
+**Status:** Prepared; not executed  
+**Environment:** isolated Supabase staging project `community-policing-staging` (`lyehnkjstbdvpkikvgfm`)  
+**Branch:** `qa/staging-recovery`  
+**Production impact:** none; production was not accessed or changed.
+
+## 1. Purpose and test boundary
+
+Validate the controlled lifecycle for linking one synthetic Auth identity to one synthetic officer personnel record, requiring two distinct appointed provisioners for activation, and preserving an append-only audit trail.
+
+This is a test plan, not an authorization to create accounts or appoint provisioners. The current provisioner allowlist is empty. All test cases below remain blocked until the appointing authority, appointment procedure, and two synthetic staging provisioners are approved.
+
+Only synthetic data may be used. Do not copy production Auth users, officer records, identifiers, credentials, personal data, or secrets into staging.
+
+## 2. Current implementation under test
+
+- `private.officer_identity_provisioner`: provisioner allowlist; currently empty.
+- `private.officer_identity_event`: append-only identity lifecycle audit events.
+- `private.officer_auth_identity`: one-to-one Auth-user/officer link with pending/active/suspended/revoked lifecycle.
+- `public.request_officer_identity_link(auth_user_id, officer_id, reason_code)`: creates a pending link for an existing Auth user/profile and active officer.
+- `public.activate_officer_identity_link(auth_user_id, reason_code)`: requires an active provisioner other than the requestor; rechecks active personnel and non-read-only target profile.
+- `public.change_officer_identity_status(auth_user_id, new_status, reason_code)`: suspends or revokes a pending/active/suspended link.
+- `public.submit_officer_incident_intake(...)`: separate officer intake RPC; requires active linked identity and is not a provisioning function.
+
+The three provisioning RPCs are SECURITY DEFINER with an empty search_path. Their execute grants are intended for authenticated callers only. Private tables have RLS enabled and no client/service-role table grants.
+
+## 3. Preconditions and synthetic fixture
+
+The test coordinator must verify all of the following before execution:
+
+1. Written approval identifies the appointing authority and the staging-only test window.
+2. Two distinct synthetic provisioners, Provisioner A and Provisioner B, are formally approved and independently appointed in staging through the approved administrative process.
+3. Both provisioners have synthetic Auth users and profiles with `read_only = false`.
+4. Synthetic officer fixtures exist with known statuses: active officer O-A, inactive officer O-I, and a separate active officer O-B.
+5. Synthetic target Auth users exist with profiles: U-A writable, U-R read-only, and U-N with no linked officer.
+6. Fixture identifiers and credentials are generated for staging only and stored in the approved secure test process, never in this document or Git.
+7. Baseline counts are captured for the three private identity tables and audit events.
+8. The test operator confirms the Supabase project ref is `lyehnkjstbdvpkikvgfm`; no production project ref may be used.
+
+If any precondition is missing, stop. Do not work around a missing appointment by directly inserting an active provisioner or impersonating an officer.
+
+## 4. Test cases
+
+| ID | Scenario | Action | Expected result |
+|---|---|---|---|
+| IDP-001 | Unauthenticated request | Call request RPC without an authenticated session | Denied; no rows or events created |
+| IDP-002 | Authenticated non-provisioner | Provisioner allowlist has no active row for caller; call request RPC | Denied with authorization error; no rows or events |
+| IDP-003 | Valid request | Provisioner A requests U-A ↔ O-A with a reason code | One pending link; one `link_requested` event attributed to A |
+| IDP-004 | Missing reason | Request with null/blank reason | Rejected; no link or event |
+| IDP-005 | Missing target Auth user | Request using unknown Auth UUID | Rejected; no link or event |
+| IDP-006 | Missing profile | Request for Auth user without profile | Rejected; no link or event |
+| IDP-007 | Inactive officer | Request U-A ↔ O-I | Rejected; no link or event |
+| IDP-008 | Duplicate Auth identity | Request a second officer for U-A | Rejected; original pending link unchanged |
+| IDP-009 | Duplicate officer identity | Request O-A for a second Auth user | Rejected; original pending link unchanged |
+| IDP-010 | Same-person approval | Provisioner A requests, then A attempts activation | Denied; link remains pending; no activation event |
+| IDP-011 | Non-provisioner approval | A requests; an ordinary authenticated user attempts activation | Denied; link remains pending |
+| IDP-012 | Valid two-person approval | A requests; distinct active Provisioner B approves | Link becomes active; `linked_by` is B; one `link_activated` event |
+| IDP-013 | Read-only target | Request for U-R, then attempt approval | Approval rejected; link remains pending |
+| IDP-014 | Officer becomes inactive before approval | A requests while O-B is active; mark synthetic O-B inactive through approved test fixture operation; B approves | Approval rejected; link remains pending |
+| IDP-015 | No pending request | B attempts to activate an unknown or already-active identity | Rejected; no state change |
+| IDP-016 | Missing approval reason | B attempts activation with blank reason | Rejected; link remains pending |
+| IDP-017 | Suspend active identity | Active provisioner suspends U-A with reason | Link status suspended; suspension timestamp and event recorded |
+| IDP-018 | Suspended identity cannot submit | Suspended U-A calls officer incident intake | Denied; no intake row or review event |
+| IDP-019 | Revoke identity | Active provisioner revokes a pending or active synthetic link with reason | Link status revoked; revocation timestamp and event recorded |
+| IDP-020 | Revoked identity cannot submit | Revoked U-A calls officer incident intake | Denied; no intake row or review event |
+| IDP-021 | Invalid status transition | Attempt status `active`, `pending`, or arbitrary text through change-status RPC | Rejected; no state change |
+| IDP-022 | Missing status-change reason | Suspend/revoke with blank reason | Rejected; no state change |
+| IDP-023 | Audit UPDATE protection | Attempt UPDATE against an existing identity event in an isolated privileged test transaction | Trigger rejects mutation |
+| IDP-024 | Audit DELETE protection | Attempt DELETE against an existing identity event in an isolated privileged test transaction | Trigger rejects mutation |
+| IDP-025 | Client table access | Authenticated and anon roles attempt direct SELECT/INSERT/UPDATE/DELETE on private identity tables | Denied by grants/RLS; no data disclosure or mutation |
+| IDP-026 | RPC privilege boundary | Inspect function ACLs and attempt calls as anon/service_role | Execute denied; authenticated grant only |
+| IDP-027 | Provisioner revoked after appointment | Revoke a synthetic provisioner using the approved administrative process; that user attempts request, activation, and status change | All denied |
+| IDP-028 | Read-only provisioner | Set synthetic provisioner profile read-only; attempt request/approval/status change | All denied |
+| IDP-029 | Cross-officer reassignment | Attempt to link an already-linked Auth user or officer to a different counterpart | Rejected; no reassignment or duplicate link |
+| IDP-030 | Concurrent approval | Two distinct provisioners attempt to approve the same pending link concurrently | At most one activation succeeds; exactly one activation event exists |
+
+## 5. Assertions and evidence to capture
+
+For every case capture:
+- Test ID, timestamp, staging project ref, test operator and synthetic actor label.
+- RPC name and sanitized arguments (never credentials or tokens).
+- Success/failure and SQLSTATE/error class; redact sensitive runtime details.
+- Before/after row counts and status for the specific synthetic fixture.
+- Matching audit event count, event type, actor UUID, target UUID and reason code.
+- Confirmation that no unrelated fixture changed.
+
+After the suite, reconcile:
+- Each successful request has exactly one pending link and one `link_requested` event.
+- Each successful activation has exactly one `link_activated` event and two distinct actors across request and approval.
+- Each successful suspension/revocation has exactly one corresponding event.
+- No denied operation creates a link or audit event.
+- No synthetic fixture has more than one officer link or Auth identity link.
+- All audit events remain immutable.
+- All temporary test fixtures are accounted for; cleanup must not delete or mutate audit evidence. Preserve evidence according to the approved retention policy.
+
+## 6. Static review findings — resolve or explicitly accept before sign-off
+
+### SR-01 — Provisioner lifecycle is an external privileged operation
+There is no public appointment/revocation RPC. This is fail-closed today because the allowlist is empty, but the approved administrative mechanism, approver identity, dual control, and audit trail for appointments/revocations must be documented before any real appointment. Do not improvise by granting client table access.
+
+### SR-02 — Pending requests have no expiry or cancellation workflow
+A pending identity link can remain indefinitely. Define a request expiry and cancellation/rejection process before operational rollout. Expiry must be enforced server-side and must leave an audit event; do not silently delete the pending link.
+
+### SR-03 — Requestor status at approval time is not revalidated
+Activation verifies that the approving actor is an active provisioner and differs from the original requestor. It does not verify that the requestor remains an active provisioner at approval time. Decide whether revoking the requestor should invalidate outstanding requests; if yes, enforce that server-side and add a negative test.
+
+### SR-04 — Suspension/revocation is single-provisioner
+The status-change RPC permits any active provisioner to suspend or revoke a pending/active/suspended link with a reason. Confirm whether this is the intended emergency-control policy or whether revocation requires a second approver. Document the decision and test it.
+
+### SR-05 — No reactivation or replacement workflow
+Suspended/revoked links cannot be reactivated through the current RPC, and unique identity constraints prevent a second link for the same Auth user/officer. This is safely restrictive but requires an approved recovery/replacement workflow before operational use. Do not bypass constraints manually.
+
+### SR-06 — Reason codes are free text
+The RPCs require nonblank reasons but do not enforce a controlled reason-code vocabulary or maximum length. Define an approved reason taxonomy and server-side validation before production use.
+
+### SR-07 — SECURITY DEFINER RPCs need behavioural proof
+The empty search_path and execute grants are necessary but not sufficient. The suite must prove caller identity is derived from `auth.uid()`, private table access cannot be bypassed, target IDs cannot be used to exceed authority, and failed calls leave no partial state.
+
+## 7. Exit criteria
+
+The provisioning workflow is not accepted until:
+- All applicable tests pass in isolated staging.
+- No unexplained authorization, RLS, or audit discrepancy remains.
+- Static review findings SR-01 through SR-07 are resolved or explicitly risk-accepted by the authorised project/security owner.
+- Test evidence is reviewed and signed by an independent reviewer.
+- Production deployment and production provisioning remain separate approvals.
+
+## 8. Current status
+
+- Provisioner allowlist: empty.
+- Active provisioners: zero.
+- Officer Auth links: zero.
+- Identity lifecycle events: zero.
+- Synthetic Auth users/personnel fixtures: not created.
+- QA cases: prepared, not executed.
+- Production: untouched.
+- Deployment: none.
