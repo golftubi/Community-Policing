@@ -21,7 +21,7 @@ Before any staging account or provisioner is created, the project/security owner
 6. The person responsible for independent QA evidence review.
 7. The approved retention and cleanup treatment for synthetic Auth users, officer rows, links, and immutable audit events.
 
-The appointing authority is now identified in this project record. All other approvals and controls remain mandatory. Do not infer operational permission from a dashboard role, database role, job title, or access to the Supabase project.
+The appointing authority is confirmed by the user's explicit instruction on 2026-12-26. All other approvals and controls remain mandatory. Do not infer operational permission from a dashboard role, database role, job title, or access to the Supabase project.
 
 ## 3. Separation of duties
 
@@ -104,8 +104,8 @@ Stop immediately if:
 
 ## 9. Approval record (to be completed by the authorised project/security owner)
 
-- Appointing office/role: **Community Policing project/security owner (user-designated)**
-- Approving official/delegation for each actual appointment: **PENDING explicit approval**
+- Appointing authority: **User — formally designated Community Policing project/security owner; confirmed 2026-12-26**
+- Actual appointment decision for each provisioner: **PENDING explicit approval of the two synthetic principals**
 - Staging test window: **PENDING**
 - Provisioner A synthetic principal: **PENDING**
 - Provisioner B synthetic principal: **PENDING**
