@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 
-const TABS = ['Officer Roster', 'Users', 'Roles & Permissions', 'Stations', 'Audit Log']
+const TABS = ['Officer Roster', 'Users', 'Roles & Permissions', 'Stations', 'Audit Log', 'Owner Controls']
 
 // Canonical enums pulled directly from the Base44 source app's Officer/User schemas.
 const RANKS = [
@@ -598,6 +598,85 @@ function AuditLogTab() {
   )
 }
 
+
+function StagingProvisionerControls() {
+  const candidates = [
+    { id: 'ef0480fd-90c2-474e-ac2d-7e7c5faf82ec', email: 'provisioner-a@community-policing.test' },
+    { id: 'fc74e164-1f46-4225-a918-c816bf0be29e', email: 'provisioner-b@community-policing.test' },
+  ]
+  const [ownerState, setOwnerState] = useState('checking')
+  const [error, setError] = useState('')
+  const [note, setNote] = useState('')
+  const [submitting, setSubmitting] = useState('')
+  const [appointed, setAppointed] = useState([])
+
+  useEffect(() => {
+    let active = true
+    supabase.rpc('is_staging_project_security_owner').then(({ data, error: rpcError }) => {
+      if (!active) return
+      if (rpcError) {
+        setError(rpcError.message)
+        setOwnerState('error')
+      } else {
+        setOwnerState(data === true ? 'owner' : 'not-owner')
+      }
+    })
+    return () => { active = false }
+  }, [])
+
+  async function appoint(candidate) {
+    if (!window.confirm(`Confirm appointment of ${candidate.email} as a staging officer-identity provisioner? This is a real staging permission change. It does not affect production.`)) return
+    setError('')
+    setSubmitting(candidate.id)
+    const { error: rpcError } = await supabase.rpc('appoint_staging_officer_identity_provisioner', {
+      p_auth_user_id: candidate.id,
+      p_reason_code: 'new_officer_account',
+      p_reason_note: note.trim() || null,
+    })
+    setSubmitting('')
+    if (rpcError) {
+      setError(rpcError.message)
+      return
+    }
+    setAppointed((current) => [...current, candidate.id])
+    setNote('')
+  }
+
+  if (ownerState === 'checking') return <p className="topbar-sub">Checking staging project-owner authorisation…</p>
+  if (ownerState === 'not-owner') return null
+  if (ownerState === 'error') return <p className="load-error">Owner authorisation could not be verified: {error}</p>
+
+  return (
+    <section className="inc-card" style={{ marginTop: 18 }}>
+      <div className="inc-card-head">
+        <span className="inc-card-title">Staging identity provisioners</span>
+        <span className="badge badge-active">Owner verified</span>
+      </div>
+      <p className="topbar-sub">This control is limited to the two pre-approved synthetic staging accounts. Appointment grants staging identity-provisioning authority only; it does not grant general administration or production access.</p>
+      <label style={{ display: 'block', margin: '14px 0' }}>
+        Appointment note (optional)
+        <input value={note} maxLength={500} onChange={(e) => setNote(e.target.value)} placeholder="Reason detail, if needed" />
+      </label>
+      <div className="inc-list">
+        {candidates.map((candidate) => (
+          <div key={candidate.id} className="inc-card">
+            <div className="inc-card-head"><span className="inc-card-title">{candidate.email}</span></div>
+            {appointed.includes(candidate.id) ? (
+              <span className="badge badge-active">Appointment submitted</span>
+            ) : (
+              <button className="roster-action-btn" disabled={!!submitting} onClick={() => appoint(candidate)}>
+                {submitting === candidate.id ? 'Submitting…' : 'Appoint as staging provisioner'}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+      {error && <p className="load-error" role="alert">{error}</p>}
+      <p className="topbar-sub" style={{ marginTop: 12 }}>No account is appointed automatically. Each appointment requires your confirmation and is recorded in the protected audit log.</p>
+    </section>
+  )
+}
+
 export default function Admin() {
   const [tab, setTab] = useState('Officer Roster')
   const myScope = useMyScope()
@@ -621,6 +700,7 @@ export default function Admin() {
       {tab === 'Roles & Permissions' && <RolesPermissionsTab />}
       {tab === 'Stations' && <StationsTab />}
       {tab === 'Audit Log' && <AuditLogTab />}
+      {tab === 'Owner Controls' && <StagingProvisionerControls />}
     </div>
   )
 }
