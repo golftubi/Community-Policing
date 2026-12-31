@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 
-const TABS = ['Officer Roster', 'Users', 'Roles & Permissions', 'Stations', 'Audit Log', 'Owner Controls']
+const TABS = ['Officer Roster', 'Users', 'Roles & Permissions', 'Stations', 'Audit Log']
 
 // Canonical enums pulled directly from the Base44 source app's Officer/User schemas.
 const RANKS = [
@@ -679,7 +679,21 @@ function StagingProvisionerControls() {
 
 export default function Admin() {
   const [tab, setTab] = useState('Officer Roster')
+  const [isProjectOwner, setIsProjectOwner] = useState(false)
   const myScope = useMyScope()
+
+  useEffect(() => {
+    let active = true
+    supabase.rpc('is_staging_project_security_owner').then(({ data, error }) => {
+      if (!active) return
+      // Fail closed: the privileged tab is available only after a positive database check.
+      setIsProjectOwner(!error && data === true)
+    })
+    return () => { active = false }
+  }, [])
+
+  const visibleTabs = isProjectOwner ? [...TABS, 'Owner Controls'] : TABS
+  if (!visibleTabs.includes(tab)) setTab('Officer Roster')
 
   return (
     <div className="inc-screen">
@@ -688,7 +702,7 @@ export default function Admin() {
       <p className="ow-sub">Manage users, roles, stations, permissions and audit logs.</p>
 
       <div className="admin-tabs">
-        {TABS.map((t) => (
+        {visibleTabs.map((t) => (
           <button key={t} className={`admin-tab ${tab === t ? 'admin-tab-active' : ''}`} onClick={() => setTab(t)}>
             {t}
           </button>
