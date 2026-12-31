@@ -693,7 +693,9 @@ export default function Admin() {
   }, [])
 
   const visibleTabs = isProjectOwner ? [...TABS, 'Owner Controls'] : TABS
-  if (!visibleTabs.includes(tab)) setTab('Officer Roster')
+  useEffect(() => {
+    if (!isProjectOwner && tab === 'Owner Controls') setTab('Officer Roster')
+  }, [isProjectOwner, tab])
 
   return (
     <div className="inc-screen">
