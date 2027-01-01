@@ -198,7 +198,7 @@ function Dashboard({ session }) {
         {effectiveView === 'overwatch' && <Overwatch onNavigate={setView} />}
         {effectiveView === 'incidents' && <Incidents scope={scope} />}
         {effectiveView === 'dispatch' && <Dispatch scope={scope} />}
-        {effectiveView === 'casefiles' && <CaseFiles />}
+        {effectiveView === 'casefiles' && <CaseFiles scope={scope} />}
         {effectiveView === 'divisions' && <Divisions />}
         {effectiveView === 'commands' && <Commands />}
         {effectiveView === 'officers' && <Officers />}
