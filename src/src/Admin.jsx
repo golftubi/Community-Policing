@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
 
-const TABS = ['Officer Roster', 'Users', 'Roles & Permissions', 'Stations', 'Audit Log']
+const TABS = ['Officer Roster', 'Users', 'Roles & Permissions', 'Commands', 'Audit Log']
 
 // Canonical enums pulled directly from the Base44 source app's Officer/User schemas.
 const RANKS = [
@@ -58,7 +58,6 @@ function useMyScope() {
 function AddOfficerModal({ onClose, onCreated }) {
   const [form, setForm] = useState({
     rank: 'NCO II · GL 08', lnscRole: 'Field Officer - Operations', department: 'Operations',
-    lga: '', station: 'State Headquarters',
   })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
@@ -69,8 +68,6 @@ function AddOfficerModal({ onClose, onCreated }) {
       rank: form.rank,
       lnsc_role: form.lnscRole,
       department: form.department,
-      lga: form.lga || null,
-      station: form.station,
       status: 'Active',
     })
     if (error) {
@@ -107,14 +104,6 @@ function AddOfficerModal({ onClose, onCreated }) {
               {['Admin', 'Operations', 'Intelligence'].map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </label>
-          <label>
-            LGA
-            <input value={form.lga} onChange={(e) => setForm((f) => ({ ...f, lga: e.target.value }))} />
-          </label>
-          <label>
-            Station
-            <input value={form.station} onChange={(e) => setForm((f) => ({ ...f, station: e.target.value }))} />
-          </label>
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Adding…' : '+ Add Officer'}
@@ -132,7 +121,6 @@ function DeployOfficerModal({ officer, onClose, onUpdated }) {
     orgLevel: officer.org_level || 'Command',
     divisionId: officer.division_id || '',
     commandId: officer.command_id || '',
-    station: officer.station || '',
     lnscRole: officer.lnsc_role || 'Field Officer - Operations',
   })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
@@ -158,7 +146,6 @@ function DeployOfficerModal({ officer, onClose, onUpdated }) {
       division_name: form.orgLevel === 'State' ? null : division?.name || null,
       command_id: form.orgLevel === 'Command' ? form.commandId || null : null,
       command_name: form.orgLevel === 'Command' ? command?.name || null : null,
-      station: form.station || null,
       lnsc_role: form.lnscRole,
     }).eq('id', officer.id)
     if (error) {
@@ -204,10 +191,6 @@ function DeployOfficerModal({ officer, onClose, onUpdated }) {
             </label>
           )}
           <label>
-            Station
-            <input value={form.station} onChange={(e) => setForm((f) => ({ ...f, station: e.target.value }))} />
-          </label>
-          <label>
             LNSC Role
             <select value={form.lnscRole} onChange={(e) => setForm((f) => ({ ...f, lnscRole: e.target.value }))}>
               {LNSC_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
@@ -226,7 +209,7 @@ function DeployOfficerModal({ officer, onClose, onUpdated }) {
 function OfficerRosterTab({ myScope }) {
   const [officers, setOfficers] = useState([])
   const [search, setSearch] = useState('')
-  const [stationFilter, setStationFilter] = useState('All Stations')
+  const [commandFilter, setCommandFilter] = useState('All Commands')
   const [deptFilter, setDeptFilter] = useState('All Departments')
   const [showAdd, setShowAdd] = useState(false)
   const [deployTarget, setDeployTarget] = useState(null)
@@ -237,7 +220,7 @@ function OfficerRosterTab({ myScope }) {
   async function load() {
     const { data, error } = await supabase
       .from('officer')
-      .select('id, rank, lnsc_role, department, org_level, division_id, division_name, command_id, command_name, station, lga, status')
+      .select('id, rank, lnsc_role, department, org_level, division_id, division_name, command_id, command_name, lga, status')
       .order('rank')
       .limit(100)
     if (error) { setLoadError(error.message); return }
@@ -252,14 +235,14 @@ function OfficerRosterTab({ myScope }) {
     if (!error) load()
   }
 
-  const stations = useMemo(() => ['All Stations', ...Array.from(new Set(officers.map((o) => o.station).filter(Boolean)))], [officers])
+  const commandOptions = useMemo(() => ['All Commands', ...Array.from(new Set(officers.map((o) => o.command_name).filter(Boolean))).sort()], [officers])
 
   const filtered = useMemo(() => officers.filter((o) => {
-    if (stationFilter !== 'All Stations' && o.station !== stationFilter) return false
+    if (commandFilter !== 'All Commands' && o.command_name !== commandFilter) return false
     if (deptFilter !== 'All Departments' && o.department !== deptFilter) return false
     if (search && !o.rank.toLowerCase().includes(search.toLowerCase())) return false
     return true
-  }), [officers, stationFilter, deptFilter, search])
+  }), [officers, commandFilter, deptFilter, search])
 
   if (loadError) return <p className="load-error">Could not load roster: {loadError}</p>
 
@@ -267,8 +250,8 @@ function OfficerRosterTab({ myScope }) {
     <div>
       <input className="sheet-search" placeholder="Search name, LNSC no, service no…" value={search} onChange={(e) => setSearch(e.target.value)} />
       <div className="filter-bar">
-        <select className="filter-select" value={stationFilter} onChange={(e) => setStationFilter(e.target.value)}>
-          {stations.map((s) => <option key={s} value={s}>{s}</option>)}
+        <select className="filter-select" value={commandFilter} onChange={(e) => setCommandFilter(e.target.value)}>
+          {commandOptions.map((c) => <option key={c} value={c}>{c}</option>)}
         </select>
         <select className="filter-select" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
           <option>All Departments</option>
@@ -292,7 +275,7 @@ function OfficerRosterTab({ myScope }) {
             </div>
             <p className="topbar-sub">{o.lnsc_role || '—'}</p>
             <p className="topbar-sub">{o.department} · {o.org_level || '—'} · {o.command_name || o.division_name || '—'}</p>
-            <p className="topbar-sub">{o.station || '—'}</p>
+            <p className="topbar-sub">Command: {o.command_name || 'Not yet assigned'}</p>
             {canManage && (
               <div className="roster-actions">
                 <button className="roster-action-btn" onClick={() => setDeployTarget(o)}>📍 Deploy</button>
@@ -539,33 +522,37 @@ function RolesPermissionsTab() {
   )
 }
 
-function StationsTab() {
-  const [stations, setStations] = useState([])
+function CommandsTab() {
+  const [commands, setCommands] = useState([])
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
-    supabase.from('station').select('id, name, code, type, division_name, status, officer_count').order('name')
-      .then(({ data, error }) => { if (error) setLoadError(error.message); else setStations(data || []) })
+    supabase.from('command')
+      .select('id, name, code, type, division_name, parent_command_id, officer_count, status')
+      .order('division_name').order('name')
+      .then(({ data, error }) => { if (error) setLoadError(error.message); else setCommands(data || []) })
   }, [])
 
-  if (loadError) return <p className="load-error">Could not load stations: {loadError}</p>
+  const commandNames = useMemo(() => new Map(commands.map((c) => [c.id, c.name])), [commands])
+  if (loadError) return <p className="load-error">Could not load Commands: {loadError}</p>
 
   return (
     <section className="table-wrap">
       <table>
-        <thead><tr><th>Station</th><th>Code</th><th>Type</th><th>Division</th><th>Officers</th><th>Status</th></tr></thead>
+        <thead><tr><th>Command</th><th>Code</th><th>Type</th><th>Parent LGA</th><th>Division</th><th>Officers</th><th>Status</th></tr></thead>
         <tbody>
-          {stations.map((s) => (
-            <tr key={s.id}>
-              <td>{s.name}</td>
-              <td className="mono">{s.code}</td>
-              <td className="topbar-sub">{s.type}</td>
-              <td className="topbar-sub">{s.division_name}</td>
-              <td className="mono">{s.officer_count ?? 0}</td>
-              <td><span className={`badge ${s.status === 'Operational' ? 'badge-active' : 'badge-inactive'}`}>{s.status}</span></td>
+          {commands.map((c) => (
+            <tr key={c.id}>
+              <td>{c.name}</td>
+              <td className="mono">{c.code || '—'}</td>
+              <td className="topbar-sub">{c.type || '—'}</td>
+              <td className="topbar-sub">{c.parent_command_id ? commandNames.get(c.parent_command_id) || 'Parent not loaded' : '—'}</td>
+              <td className="topbar-sub">{c.division_name}</td>
+              <td className="mono">{c.officer_count ?? 0}</td>
+              <td><span className={`badge ${c.status === 'Active' ? 'badge-active' : 'badge-inactive'}`}>{c.status || '—'}</span></td>
             </tr>
           ))}
-          {stations.length === 0 && <tr><td colSpan={6} className="empty-row">No stations recorded yet.</td></tr>}
+          {commands.length === 0 && <tr><td colSpan={7} className="empty-row">No Commands recorded yet.</td></tr>}
         </tbody>
       </table>
     </section>
@@ -708,7 +695,7 @@ export default function Admin() {
     <div className="inc-screen">
       <div className="ow-eyebrow">⚙️ ADMINISTRATION</div>
       <h1 className="ow-title">System Administration</h1>
-      <p className="ow-sub">Manage users, roles, stations, permissions and audit logs.</p>
+      <p className="ow-sub">Manage users, roles, Commands, permissions and audit logs.</p>
 
       <div className="admin-tabs">
         {visibleTabs.map((t) => (
@@ -721,7 +708,7 @@ export default function Admin() {
       {tab === 'Officer Roster' && <OfficerRosterTab myScope={myScope} />}
       {tab === 'Users' && <UsersTab myScope={myScope} />}
       {tab === 'Roles & Permissions' && <RolesPermissionsTab />}
-      {tab === 'Stations' && <StationsTab />}
+      {tab === 'Commands' && <CommandsTab />}
       {tab === 'Audit Log' && <AuditLogTab />}
       {tab === 'Owner Controls' && <StagingProvisionerControls />}
     </div>
