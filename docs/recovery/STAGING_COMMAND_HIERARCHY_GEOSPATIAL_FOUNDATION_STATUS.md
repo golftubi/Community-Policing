@@ -219,6 +219,24 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - Full Overwatch and department-scoped incident/case policies now use the shared department + geographic scope helper.
 - Field-officer incident/case access remains restricted to the officer's own records, matching department and Command scope.
 
+#### 14. `20270101190000_staging_lock_unscoped_legacy_resources`
+
+- Restricted the legacy `public.station` directory to administrators only; the table remains for safe dependency retirement and is not an operational entity.
+- Restricted the unscoped `public.link` relationship table to administrators because it has no department/Division/Command ownership and no current frontend usage. It remains locked until an Intelligence relationship model is implemented.
+
+#### 15. `20270101193000_staging_provost_department_authority`
+
+- Reconciled Provost with the audited profile-access RPC allowlists: `Provost`, `State Head - Provost`, `Division HOD - Provost` and `Command HOD - Provost`.
+- Rollback-only profile RPC test successfully assigned State-level Provost authority and Command-level Parade authority; both changes rolled back.
+
+### Remaining RLS inventory
+
+- `command` and `division` remain readable by authenticated users as non-sensitive directory data; writes are administrator-only.
+- `notification` and `push_subscription` remain user-bound; `audit_log`, `push_delivery_log` and `citizen_account` remain administrator-only.
+- `profiles` remains self/admin readable; profile authority changes remain through the audited RPC.
+- `officer_credential`, `push_config` and `suspect_case` have RLS enabled and no anon/authenticated table privileges; they remain inaccessible directly through the Data API.
+- `station` and `link` are now administrator-only pending their replacement/scoped implementation.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
