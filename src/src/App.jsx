@@ -90,21 +90,45 @@ function Dashboard({ session }) {
     return KNOWN_VIEWS.has(requested) ? requested : 'overwatch'
   })
   const [scope, setScope] = useState(null)
+  const [scopeLoading, setScopeLoading] = useState(true)
+  const [scopeError, setScopeError] = useState('')
 
   useEffect(() => {
     if (window.location.search) window.history.replaceState({}, '', window.location.pathname)
   }, [])
 
   useEffect(() => {
+    let active = true
     supabase.from('profiles').select('role, access_scope').eq('id', session.user.id).single()
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        if (!active) return
+        if (error || !data) {
+          setScopeError(error?.message || 'No access profile was found for this account.')
+          setScopeLoading(false)
+          return
+        }
         setScope(data)
-        // Officer tier has no dashboard access - land them on Incidents instead.
-        if (data?.role !== 'admin' && data?.access_scope === 'officer') setView('incidents')
+        setScopeLoading(false)
       })
+    return () => { active = false }
   }, [session.user.id])
 
-  const isOfficer = scope && scope.role !== 'admin' && scope.access_scope === 'officer'
+  // Fail closed until the signed-in user's database access scope is verified.
+  if (scopeLoading) return <div className="boot">Verifying account permissions…</div>
+  if (scopeError || !scope) {
+    return (
+      <div className="auth-screen">
+        <div className="auth-panel">
+          <h2>Access could not be verified</h2>
+          <p className="auth-sub">Your account permissions could not be loaded. Please sign in again or contact the system administrator.</p>
+          <button onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </div>
+      </div>
+    )
+  }
+
+  const isOfficer = scope.role !== 'admin' && scope.access_scope === 'officer'
+  const effectiveView = isOfficer && !OFFICER_VIEWS.has(effectiveView) ? 'incidents' : view
 
   // Tapping an alert (in the bell or an OS notification) opens the right screen.
   function openFromAlert(link) {
@@ -131,24 +155,24 @@ function Dashboard({ session }) {
         </div>
         <nav className="rail-nav">
           {!isOfficer && (
-            <span className={`rail-item ${view === 'overwatch' ? 'active' : ''}`} onClick={() => setView('overwatch')}>Overwatch</span>
+            <span className={`rail-item ${effectiveView === 'overwatch' ? 'active' : ''}`} onClick={() => setView('overwatch')}>Overwatch</span>
           )}
-          <span className={`rail-item ${view === 'incidents' ? 'active' : ''}`} onClick={() => setView('incidents')}>Incidents</span>
+          <span className={`rail-item ${effectiveView === 'incidents' ? 'active' : ''}`} onClick={() => setView('incidents')}>Incidents</span>
           {!isOfficer && (
-            <span className={`rail-item ${view === 'dispatch' ? 'active' : ''}`} onClick={() => setView('dispatch')}>Operations</span>
+            <span className={`rail-item ${effectiveView === 'dispatch' ? 'active' : ''}`} onClick={() => setView('dispatch')}>Operations</span>
           )}
-          <span className={`rail-item ${view === 'casefiles' ? 'active' : ''}`} onClick={() => setView('casefiles')}>Case Files</span>
+          <span className={`rail-item ${effectiveView === 'casefiles' ? 'active' : ''}`} onClick={() => setView('casefiles')}>Case Files</span>
           {!isOfficer && (
             <>
-              <span className={`rail-item ${view === 'intelligence' ? 'active' : ''}`} onClick={() => setView('intelligence')}>Intelligence</span>
-              <span className={`rail-item ${view === 'surveillance' ? 'active' : ''}`} onClick={() => setView('surveillance')}>Surveillance</span>
-              <span className={`rail-item ${view === 'crimeanalysis' ? 'active' : ''}`} onClick={() => setView('crimeanalysis')}>Crime Analysis</span>
-              <span className={`rail-item ${view === 'reports' ? 'active' : ''}`} onClick={() => setView('reports')}>Reports</span>
-              <span className={`rail-item ${view === 'divisions' ? 'active' : ''}`} onClick={() => setView('divisions')}>Divisions</span>
-              <span className={`rail-item ${view === 'commands' ? 'active' : ''}`} onClick={() => setView('commands')}>Commands</span>
-              <span className={`rail-item ${view === 'officers' ? 'active' : ''}`} onClick={() => setView('officers')}>Officers</span>
-              <span className={`rail-item ${view === 'ob' ? 'active' : ''}`} onClick={() => setView('ob')}>Occurrence Book</span>
-              <span className={`rail-item ${view === 'admin' ? 'active' : ''}`} onClick={() => setView('admin')}>Admin</span>
+              <span className={`rail-item ${effectiveView === 'intelligence' ? 'active' : ''}`} onClick={() => setView('intelligence')}>Intelligence</span>
+              <span className={`rail-item ${effectiveView === 'surveillance' ? 'active' : ''}`} onClick={() => setView('surveillance')}>Surveillance</span>
+              <span className={`rail-item ${effectiveView === 'crimeanalysis' ? 'active' : ''}`} onClick={() => setView('crimeanalysis')}>Crime Analysis</span>
+              <span className={`rail-item ${effectiveView === 'reports' ? 'active' : ''}`} onClick={() => setView('reports')}>Reports</span>
+              <span className={`rail-item ${effectiveView === 'divisions' ? 'active' : ''}`} onClick={() => setView('divisions')}>Divisions</span>
+              <span className={`rail-item ${effectiveView === 'commands' ? 'active' : ''}`} onClick={() => setView('commands')}>Commands</span>
+              <span className={`rail-item ${effectiveView === 'officers' ? 'active' : ''}`} onClick={() => setView('officers')}>Officers</span>
+              <span className={`rail-item ${effectiveView === 'ob' ? 'active' : ''}`} onClick={() => setView('ob')}>Occurrence Book</span>
+              <span className={`rail-item ${effectiveView === 'admin' ? 'active' : ''}`} onClick={() => setView('admin')}>Admin</span>
             </>
           )}
         </nav>
@@ -158,7 +182,7 @@ function Dashboard({ session }) {
       </aside>
 
       <main className="main main-full">
-        {!PAGES_WITH_OWN_HEADER.has(view) && (
+        {!PAGES_WITH_OWN_HEADER.has(effectiveView) && (
           <header className="topbar">
             <div>
               <h1>{VIEW_TITLES[view]?.title}</h1>
@@ -168,19 +192,19 @@ function Dashboard({ session }) {
           </header>
         )}
 
-        {view === 'overwatch' && <Overwatch onNavigate={setView} />}
-        {view === 'incidents' && <Incidents />}
-        {view === 'dispatch' && <Dispatch />}
-        {view === 'casefiles' && <CaseFiles />}
-        {view === 'divisions' && <Divisions />}
-        {view === 'commands' && <Commands />}
-        {view === 'officers' && <Officers />}
-        {view === 'ob' && <OccurrenceBook />}
-        {view === 'intelligence' && <Intelligence />}
-        {view === 'surveillance' && <Surveillance />}
-        {view === 'crimeanalysis' && <CrimeAnalysis />}
-        {view === 'reports' && <Reports />}
-        {view === 'admin' && <Admin />}
+        {effectiveView === 'overwatch' && <Overwatch onNavigate={setView} />}
+        {effectiveView === 'incidents' && <Incidents />}
+        {effectiveView === 'dispatch' && <Dispatch />}
+        {effectiveView === 'casefiles' && <CaseFiles />}
+        {effectiveView === 'divisions' && <Divisions />}
+        {effectiveView === 'commands' && <Commands />}
+        {effectiveView === 'officers' && <Officers />}
+        {effectiveView === 'ob' && <OccurrenceBook />}
+        {effectiveView === 'intelligence' && <Intelligence />}
+        {effectiveView === 'surveillance' && <Surveillance />}
+        {effectiveView === 'crimeanalysis' && <CrimeAnalysis />}
+        {effectiveView === 'reports' && <Reports />}
+        {effectiveView === 'admin' && <Admin />}
       </main>
     </div>
   )
