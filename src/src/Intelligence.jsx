@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import ResourceAssignmentFields from './ResourceAssignmentFields'
 
 const TABS = ['Suspects', 'Watchlist', 'Surveillance Records', 'Informants']
 
-function AddSuspectModal({ onClose, onCreated }) {
+function AddSuspectModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
   const [form, setForm] = useState({ fullName: '', aliases: '', threatLevel: 'Medium', status: 'Person of Interest', knownOffenses: '', lastKnownLocation: '' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
@@ -11,6 +13,7 @@ function AddSuspectModal({ onClose, onCreated }) {
     e.preventDefault()
     setStatus({ state: 'submitting', message: '' })
     const { error } = await supabase.from('suspect').insert({
+      ...assignment,
       full_name: form.fullName,
       aliases: form.aliases || null,
       threat_level: form.threatLevel,
@@ -44,6 +47,7 @@ function AddSuspectModal({ onClose, onCreated }) {
           </div>
           <label>Last Known Location<input value={form.lastKnownLocation} onChange={(e) => setForm((f) => ({ ...f, lastKnownLocation: e.target.value }))} /></label>
           <label>Known Offenses<textarea rows={3} value={form.knownOffenses} onChange={(e) => setForm((f) => ({ ...f, knownOffenses: e.target.value }))} /></label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Adding…' : '+ Add Suspect'}
@@ -54,7 +58,7 @@ function AddSuspectModal({ onClose, onCreated }) {
   )
 }
 
-function SuspectsTab() {
+function SuspectsTab({ scope }) {
   const [suspects, setSuspects] = useState([])
   const [search, setSearch] = useState('')
   const [showAdd, setShowAdd] = useState(false)
@@ -85,12 +89,13 @@ function SuspectsTab() {
         ))}
         {filtered.length === 0 && <p className="empty-row">No suspect records match.</p>}
       </div>
-      {showAdd && <AddSuspectModal onClose={() => setShowAdd(false)} onCreated={load} />}
+      {showAdd && <AddSuspectModal scope={scope} onClose={() => setShowAdd(false)} onCreated={load} />}
     </div>
   )
 }
 
-function AddWatchlistModal({ onClose, onCreated }) {
+function AddWatchlistModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
   const [form, setForm] = useState({ watchlistType: 'Person', label: '', reason: '', threatLevel: 'Medium' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
@@ -98,6 +103,7 @@ function AddWatchlistModal({ onClose, onCreated }) {
     e.preventDefault()
     setStatus({ state: 'submitting', message: '' })
     const { error } = await supabase.from('watchlist').insert({
+      ...assignment,
       watchlist_type: form.watchlistType,
       label: form.label,
       reason: form.reason,
@@ -126,6 +132,7 @@ function AddWatchlistModal({ onClose, onCreated }) {
               {['Low', 'Medium', 'High', 'Extreme'].map((t) => <option key={t} value={t}>{t}</option>)}
             </select>
           </label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Adding…' : '+ Add to Watchlist'}
@@ -136,7 +143,7 @@ function AddWatchlistModal({ onClose, onCreated }) {
   )
 }
 
-function WatchlistTab() {
+function WatchlistTab({ scope }) {
   const [items, setItems] = useState([])
   const [showAdd, setShowAdd] = useState(false)
 
@@ -162,12 +169,13 @@ function WatchlistTab() {
         ))}
         {items.length === 0 && <p className="empty-row">Watchlist is empty.</p>}
       </div>
-      {showAdd && <AddWatchlistModal onClose={() => setShowAdd(false)} onCreated={load} />}
+      {showAdd && <AddWatchlistModal scope={scope} onClose={() => setShowAdd(false)} onCreated={load} />}
     </div>
   )
 }
 
-function AddSurveillanceModal({ onClose, onCreated }) {
+function AddSurveillanceModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
   const [form, setForm] = useState({
     title: '', surveillanceType: 'Physical Surveillance', subject: '', location: '',
     dateConducted: new Date().toISOString().slice(0, 10), findings: '',
@@ -178,6 +186,7 @@ function AddSurveillanceModal({ onClose, onCreated }) {
     e.preventDefault()
     setStatus({ state: 'submitting', message: '' })
     const { error } = await supabase.from('surveillance_record').insert({
+      ...assignment,
       title: form.title,
       surveillance_type: form.surveillanceType,
       subject: form.subject || null,
@@ -206,6 +215,7 @@ function AddSurveillanceModal({ onClose, onCreated }) {
           <label>Location<input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} /></label>
           <label>Date Conducted<input type="date" value={form.dateConducted} onChange={(e) => setForm((f) => ({ ...f, dateConducted: e.target.value }))} /></label>
           <label>Findings<textarea rows={3} value={form.findings} onChange={(e) => setForm((f) => ({ ...f, findings: e.target.value }))} /></label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Saving…' : '+ Record'}
@@ -216,7 +226,7 @@ function AddSurveillanceModal({ onClose, onCreated }) {
   )
 }
 
-function SurveillanceRecordsTab() {
+function SurveillanceRecordsTab({ scope }) {
   const [records, setRecords] = useState([])
   const [showAdd, setShowAdd] = useState(false)
 
@@ -243,7 +253,7 @@ function SurveillanceRecordsTab() {
         ))}
         {records.length === 0 && <p className="empty-row">No surveillance records yet.</p>}
       </div>
-      {showAdd && <AddSurveillanceModal onClose={() => setShowAdd(false)} onCreated={load} />}
+      {showAdd && <AddSurveillanceModal scope={scope} onClose={() => setShowAdd(false)} onCreated={load} />}
     </div>
   )
 }
@@ -276,7 +286,7 @@ function InformantsTab() {
   )
 }
 
-export default function Intelligence() {
+export default function Intelligence({ scope }) {
   const [tab, setTab] = useState('Suspects')
   return (
     <div className="inc-screen">
@@ -288,9 +298,9 @@ export default function Intelligence() {
           <button key={t} className={`admin-tab ${tab === t ? 'admin-tab-active' : ''}`} onClick={() => setTab(t)}>{t}</button>
         ))}
       </div>
-      {tab === 'Suspects' && <SuspectsTab />}
-      {tab === 'Watchlist' && <WatchlistTab />}
-      {tab === 'Surveillance Records' && <SurveillanceRecordsTab />}
+      {tab === 'Suspects' && <SuspectsTab scope={scope} />}
+      {tab === 'Watchlist' && <WatchlistTab scope={scope} />}
+      {tab === 'Surveillance Records' && <SurveillanceRecordsTab scope={scope} />}
       {tab === 'Informants' && <InformantsTab />}
     </div>
   )
