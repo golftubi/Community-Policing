@@ -88,8 +88,8 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - The trigger populated the canonical Command name and generated the expected Command-aware hash.
 - The integrity verifier accepted the test chain.
 - Transaction rolled back. Current counts remain 0 Divisions, 0 Commands, 0 Occurrence Book entries and 0 legacy Station rows.
-- No staging app deployment was initiated.
-- Production was not accessed or changed.
+- At this point no staging app deployment had yet been initiated; later preview build status is recorded below.
+- Production was not changed.
 
 #### 5. `20270101130000_staging_command_scope_rls_hardening`
 
@@ -109,10 +109,10 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 
 ### Remaining legacy database references
 
-- Frontend JSX/JS audit found no remaining `station`, `station_id`, `station_name` or `StationsTab` references in the reviewed application components.
+- Source-wide audit of all 20 application JS/JSX/TS/TSX files under `src/src/` found no remaining `station`, `station_id`, `station_name`, `assigned_station` or `StationsTab` references.
 - The database still contains legacy station columns in `camera`, `command`, `division`, `officer`, `plate_scan`, `occurrence_book` and `vehicle`, plus the empty `public.station` table.
 - These columns/tables are retained pending a dependency and data-preservation migration. Counts for `station`, `officer`, `camera`, `plate_scan`, `vehicle`, `occurrence_book`, `command` and `division` are currently zero in staging.
-- No legacy columns or tables were dropped. `vehicle` still needs a canonical `command_id` assignment before the station fields can be retired.
+- No legacy columns or tables were dropped. `vehicle` now has canonical `division_id`, `command_id` and `department` fields, but legacy `station_id` remains pending downstream dependency migration.
 
 #### 6. `20270101133000_staging_occurrence_book_geographic_rls`
 
@@ -128,9 +128,8 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 
 ### Wider operational-resource RLS audit
 
-- Additional policies still use department-role checks without geographic predicates: body-camera recordings, cameras, drones, drone missions, informants, plate scans, reward points, surveillance records, suspects and watchlists.
-- `vehicle` currently has no canonical `command_id`/`division_id` pair; it still relies on legacy station fields.
-- These policies are not being bulk-rewritten until each resource's owning department and the canonical department registry are reconciled. Existing role labels alone are not a safe substitute for the user's approved six-tier authority model.
+- The initial audit found missing geographic predicates across operational resources; subsequent migrations 8–10 below remediate the resources whose department and geographic ownership can be represented.
+- Remaining work is to audit additional resources (including patrol assignments, officer roster and other operational tables) for the same geographic/department invariant.
 - `command` and `division` directory SELECT remain available to authenticated users by design; write access remains admin-only.
 
 #### 7. `20270101140000_staging_parade_department_authority`
@@ -146,7 +145,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - Department Overwatch access requires exact department match and geographic-scope match.
 - Read-only users cannot write; deletes remain administrator-only.
 - Applied the policy model to body-camera recordings, drone missions, informants, reward points, surveillance records, suspects and watchlists.
-- Camera, drone master records and plate scans remain pending because their schemas do not yet carry a department field. Vehicle remains pending its Command/Division migration.
+- Camera, drone master records and plate scans initially lacked a department field; migration 9 below adds it and applies the same scope policy. Vehicle is covered by migration 10.
 
 ### Parade and department-resource verification
 
@@ -155,25 +154,58 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - An initial test fixture was rejected by the existing Division-name CHECK constraint; the fixture was corrected to use the approved Ikeja Division value, and the complete test then passed.
 - All test data and profile changes rolled back.
 
+#### 9. `20270101150000_staging_classify_camera_drone_plate_scan`
+
+- Added department classification to `camera`, `drone` and `plate_scan`.
+- Added allowed-value checks for Admin, Intelligence, Operations, Provost and Parade, plus department/geographic indexes.
+- Replaced role-only camera, drone and plate-scan policies with the shared department + Division + Command scope helper.
+- Preserved administrator-only deletion.
+
+#### 10. `20270101153000_staging_vehicle_command_department_scope`
+
+- Added `vehicle.division_id`, `vehicle.command_id` and `vehicle.department`.
+- Added Division and composite Command/Division foreign keys, department validation and scope indexes.
+- Vehicle reads and updates now enforce the same geographic + department helper.
+- Vehicle registration remains administrator-only and requires an explicit department, Division and Command assignment.
+- Retained `vehicle.station_id` pending full legacy dependency migration.
+
+### Resource assignment UI
+
+- Added reusable `ResourceAssignmentFields` to require Department and Command ownership when creating managed resources.
+- Department-scoped users inherit their own department; full Overwatch users choose among the five approved departments.
+- Command selectors are constrained by State, Division or Command scope. An LGA Command may assign to itself or its child LCDA Commands; an LCDA Command is restricted to itself.
+- App now loads full profile scope and passes it to Dispatch, Intelligence and Surveillance modules.
+- Intelligence create forms (Suspects, Watchlist, Surveillance Records) and Surveillance create forms (ANPR scans, Cameras, Body Camera Evidence and Drones) submit department, Division and Command ownership.
+- Field-officer scope remains excluded from department-managed resource creation.
+
+### Latest verification
+
+- Rollback-only Parade profile assignment through the public audited RPC succeeded and rolled back.
+- Rollback-only authenticated test passed for Parade informant access: own department + child LCDA allowed; Intelligence department, sibling LGA and department reassignment denied.
+- All 12 scoped resource tables currently contain zero rows in staging; no real resource data was modified.
+- Policy catalog confirms one SELECT, INSERT, UPDATE and DELETE policy on each of the 11 operational resources checked (body-camera recordings, camera, drone, drone missions, informant, plate scan, reward points, surveillance record, suspect, vehicle and watchlist).
+- The synthetic provisioner test profile is unchanged after rollback; no provisioner appointment or identity creation occurred.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
-- No department registry or department values seeded.
+- The canonical department set for this staging implementation is Admin, Intelligence, Operations, Provost and Parade. These values are in the Admin selectors and validation allowlists; no standalone database department registry table or directory rows have been created.
 - No verified boundary polygons imported.
 - No point-in-polygon routing enabled.
 - No Station table or legacy station columns dropped.
-- A Git-connected preview deployment for `community-policing-staging` completed successfully (READY) from commit `034c0bbfd66b2c6d0f28946394e9e953718da4ef`; this is a preview build only, not a production deployment. Vite emitted a non-blocking large-chunk warning (main JS bundle ~656 kB). Browser-level workflow acceptance remains outstanding.
+- A Git-connected preview deployment for `community-policing-staging` completed successfully (READY) from commit `16734454c34cf180a4f21236d41e962ffbb43a0f`; preview URL: `https://community-policing-staging-l50vgt2cl-golf90002000-7945.vercel.app`. This is a preview build only. Vite emitted a non-blocking large-chunk warning (main JS bundle ~660 kB). Browser workflow acceptance remains outstanding.
+- A separate preview build associated with the production Vercel project failed with `vite build` exit code 127; it was a preview target, not a production deployment. The staging project preview itself reached READY.
 - No production changes.
 
 ## Next sequence
 
-1. Complete the remaining database station-column dependency migration (including `vehicle.command_id`), then run the frontend build and staging UI acceptance for the Command-only refactor.
-2. Continue the resource RLS migration for camera, drone master records and plate scans once their department ownership is defined; then remediate vehicle after Command/Division ownership is added.
-3. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
-4. Rework authorization helpers, profile assignment RPC and RLS to implement the six approved Overwatch/department combinations plus restricted field-officer access.
-5. Add positive and negative cross-division, cross-command and cross-department tests.
-6. Import only authoritative verified police boundary polygons; validate geometry, completeness, overlap and topology before activation.
-7. Implement and test point-in-polygon routing, written-address corroboration and GPS accuracy handling.
-8. Only after application code and all references have moved, plan the retirement of the legacy Station table and station columns.
+1. Complete browser-based staging acceptance of the latest READY preview, including all Department/Command assignment forms and role-specific visibility.
+2. Audit remaining operational tables (especially officer roster, patrol assignments and other case/operations resources) for geographic and department isolation.
+3. Complete the database station-column dependency migration for camera, command, division, officer, plate_scan, occurrence_book and vehicle; retain the legacy Station table until all FKs, functions, views and UI dependencies have moved.
+4. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
+5. Complete role-by-role positive/negative tests for State, Division, LGA Command, LCDA Command, all five departments and field officers.
+6. Resolve leaked-password protection and review remaining SECURITY DEFINER RPC warnings individually.
+7. Import only authoritative verified police boundary polygons; validate geometry, completeness, overlap and topology before activation.
+8. Implement and test point-in-polygon routing, written-address corroboration and GPS accuracy handling.
 
 No production deployment, data change, or launch is authorized by this staging work.
