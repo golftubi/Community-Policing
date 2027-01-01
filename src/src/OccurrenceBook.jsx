@@ -41,8 +41,17 @@ function VerifyChainButton() {
 
 function NewEntryForm({ onCreated }) {
   const [open, setOpen] = useState(false)
-  const [form, setForm] = useState({ entryType: 'General Note', officerName: '', stationName: '', narrative: '' })
+  const [form, setForm] = useState({ entryType: 'General Note', officerName: '', commandId: '', narrative: '' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
+  const [commands, setCommands] = useState([])
+
+  useEffect(() => {
+    supabase.from('command').select('id, name, type, division_name').order('name')
+      .then(({ data, error }) => {
+        if (error) setStatus({ state: 'error', message: error.message })
+        else setCommands(data || [])
+      })
+  }, [])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -50,14 +59,14 @@ function NewEntryForm({ onCreated }) {
     const { error } = await supabase.from('occurrence_book').insert({
       entry_type: form.entryType,
       officer_name: form.officerName,
-      station_name: form.stationName || null,
+      command_id: form.commandId,
       narrative: form.narrative,
     })
     if (error) {
       setStatus({ state: 'error', message: error.message })
       return
     }
-    setForm({ entryType: 'General Note', officerName: '', stationName: '', narrative: '' })
+    setForm({ entryType: 'General Note', officerName: '', commandId: '', narrative: '' })
     setStatus({ state: 'idle', message: '' })
     setOpen(false)
     onCreated()
@@ -83,8 +92,12 @@ function NewEntryForm({ onCreated }) {
           <input required value={form.officerName} onChange={(e) => setForm((f) => ({ ...f, officerName: e.target.value }))} />
         </label>
         <label>
-          Station
-          <input value={form.stationName} onChange={(e) => setForm((f) => ({ ...f, stationName: e.target.value }))} />
+          Command
+          <select required value={form.commandId} onChange={(e) => setForm((f) => ({ ...f, commandId: e.target.value }))}>
+            <option value="">— select Command —</option>
+            {commands.map((c) => <option key={c.id} value={c.id}>{c.name} · {c.type || 'Command'} · {c.division_name}</option>)}
+          </select>
+          {commands.length === 0 && <span className="topbar-sub">No Commands are configured yet. Ledger entries remain unavailable until the Command directory is populated.</span>}
         </label>
       </div>
       <label>
@@ -109,7 +122,7 @@ export default function OccurrenceBook() {
   async function load() {
     const { data, error } = await supabase
       .from('occurrence_book')
-      .select('id, entry_number, entry_type, officer_name, station_name, narrative, occurred_at, entry_hash')
+      .select('id, entry_number, entry_type, officer_name, command_name, narrative, occurred_at, entry_hash')
       .order('entry_number', { ascending: false })
       .limit(100)
     if (error) {
@@ -137,7 +150,7 @@ export default function OccurrenceBook() {
             <div className="ob-entry-header">
               <span className="mono">#{e.entry_number}</span>
               <span className="ob-entry-type">{e.entry_type}</span>
-              <span className="topbar-sub">{e.officer_name}{e.station_name ? ` · ${e.station_name}` : ''}</span>
+              <span className="topbar-sub">{e.officer_name}{e.command_name ? ` · ${e.command_name}` : ''}</span>
               <span className="ob-entry-time mono">{new Date(e.occurred_at).toLocaleString()}</span>
             </div>
             <p className="ob-entry-narrative">{e.narrative}</p>
