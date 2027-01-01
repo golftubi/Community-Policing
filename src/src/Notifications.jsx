@@ -66,13 +66,27 @@ export default function Notifications({ userId, onNavigate }) {
   const load = useCallback(async () => {
     const { data } = await supabase
       .from('notification')
-      .select('id, title, message, link, read, is_emergency_broadcast, created_at')
+      .select('id, title, message, link, read, is_emergency_broadcast, created_at, user_id')
       .or(`user_id.eq.${userId},user_id.eq.all`)
       .order('created_at', { ascending: false })
       .limit(40)
     const rows = data || []
-    rows.forEach((n) => seen.current.add(n.id))
-    setItems(rows)
+    const broadcastIds = rows.filter((n) => n.user_id === 'all').map((n) => n.id)
+    let receiptIds = new Set()
+    if (broadcastIds.length) {
+      const { data: receipts } = await supabase
+        .from('notification_read_receipt')
+        .select('notification_id')
+        .eq('user_id', userId)
+        .in('notification_id', broadcastIds)
+      receiptIds = new Set((receipts || []).map((r) => r.notification_id))
+    }
+    const visibleRows = rows.map((n) => ({
+      ...n,
+      read: n.user_id === 'all' ? receiptIds.has(n.id) : n.read,
+    }))
+    visibleRows.forEach((n) => seen.current.add(n.id))
+    setItems(visibleRows)
   }, [userId])
 
   useEffect(() => {
@@ -110,8 +124,30 @@ export default function Notifications({ userId, onNavigate }) {
 
   async function markRead(ids) {
     if (!ids.length) return
+    const selected = items.filter((n) => ids.includes(n.id))
+    const personalIds = selected.filter((n) => n.user_id === userId).map((n) => n.id)
+    const broadcastIds = selected.filter((n) => n.user_id === 'all').map((n) => n.id)
     setItems((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)))
-    await supabase.from('notification').update({ read: true }).in('id', ids)
+
+    const writes = []
+    if (personalIds.length) {
+      writes.push(
+        supabase.from('notification')
+          .update({ read: true })
+          .eq('user_id', userId)
+          .in('id', personalIds),
+      )
+    }
+    if (broadcastIds.length) {
+      writes.push(
+        supabase.from('notification_read_receipt').upsert(
+          broadcastIds.map((notification_id) => ({ notification_id, user_id: userId })),
+          { onConflict: 'notification_id,user_id' },
+        ),
+      )
+    }
+    const results = await Promise.all(writes)
+    if (results.some((result) => result.error)) await load()
   }
 
   function openItem(n) {
