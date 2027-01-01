@@ -99,7 +99,7 @@ function Dashboard({ session }) {
 
   useEffect(() => {
     let active = true
-    supabase.from('profiles').select('role, access_scope').eq('id', session.user.id).single()
+    supabase.from('profiles').select('role, access_scope, department, org_level, division_id, command_id, police_role, read_only').eq('id', session.user.id).single()
       .then(({ data, error }) => {
         if (!active) return
         if (error || !data) {
@@ -197,14 +197,14 @@ function Dashboard({ session }) {
 
         {effectiveView === 'overwatch' && <Overwatch onNavigate={setView} />}
         {effectiveView === 'incidents' && <Incidents />}
-        {effectiveView === 'dispatch' && <Dispatch />}
+        {effectiveView === 'dispatch' && <Dispatch scope={scope} />}
         {effectiveView === 'casefiles' && <CaseFiles />}
         {effectiveView === 'divisions' && <Divisions />}
         {effectiveView === 'commands' && <Commands />}
         {effectiveView === 'officers' && <Officers />}
         {effectiveView === 'ob' && <OccurrenceBook />}
-        {effectiveView === 'intelligence' && <Intelligence />}
-        {effectiveView === 'surveillance' && <Surveillance />}
+        {effectiveView === 'intelligence' && <Intelligence scope={scope} />}
+        {effectiveView === 'surveillance' && <Surveillance scope={scope} />}
         {effectiveView === 'crimeanalysis' && <CrimeAnalysis />}
         {effectiveView === 'reports' && <Reports />}
         {effectiveView === 'admin' && isAdmin && <Admin />}
