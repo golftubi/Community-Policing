@@ -1,5 +1,5 @@
--- Add Parade to the canonical department values accepted by audited access management.
--- Preserve the existing RPC body and all authorization/audit logic; only extend allowlists.
+-- Add Parade to the department values accepted by audited access management.
+-- Reuse the live function definition and change only explicit allowlists.
 DO $migration$
 DECLARE
   v_definition text;
@@ -10,41 +10,30 @@ BEGIN
 
   IF position('State Head - Parade' IN v_definition) > 0
      OR position('Division HOD - Parade' IN v_definition) > 0
-     OR position('Command HOD - Parade' IN v_definition) > 0
-     OR position('''Parade''' IN v_definition) > 0 THEN
-    RAISE EXCEPTION 'Parade department values already appear in the access RPC; inspect before applying';
+     OR position('Command HOD - Parade' IN v_definition) > 0 THEN
+    RAISE EXCEPTION 'Parade authority labels already exist; inspect before applying';
   END IF;
 
-  v_definition := replace(
-    v_definition,
-    '''State Head - Admin'', ''State Head - Intelligence'', ''State Head - Operations'',',
-    '''State Head - Admin'', ''State Head - Intelligence'', ''State Head - Operations'', ''State Head - Parade'','
-  );
-  v_definition := replace(
-    v_definition,
-    '''Division HOD - Admin'', ''Division HOD - Intelligence'', ''Division HOD - Operations'',',
-    '''Division HOD - Admin'', ''Division HOD - Intelligence'', ''Division HOD - Operations'', ''Division HOD - Parade'','
-  );
-  v_definition := replace(
-    v_definition,
-    '''Command HOD - Admin'', ''Command HOD - Intelligence'', ''Command HOD - Operations'',',
-    '''Command HOD - Admin'', ''Command HOD - Intelligence'', ''Command HOD - Operations'', ''Command HOD - Parade'','
-  );
-  v_definition := replace(
-    v_definition,
-    '''Operations', ''Intelligence', 'Patrol Officer'',
-    '''Operations', ''Intelligence', ''Parade'', ''Patrol Officer'''
-  );
-  v_definition := replace(
-    v_definition,
-    '''Admin', ''Operations', ''Intelligence'')',
-    '''Admin', ''Operations', ''Intelligence', ''Parade'')'
-  );
+  v_definition := replace(v_definition,
+    $old$'State Head - Admin', 'State Head - Intelligence', 'State Head - Operations',$old$,
+    $new$'State Head - Admin', 'State Head - Intelligence', 'State Head - Operations', 'State Head - Parade',$new$);
+  v_definition := replace(v_definition,
+    $old$'Division HOD - Admin', 'Division HOD - Intelligence', 'Division HOD - Operations',$old$,
+    $new$'Division HOD - Admin', 'Division HOD - Intelligence', 'Division HOD - Operations', 'Division HOD - Parade',$new$);
+  v_definition := replace(v_definition,
+    $old$'Command HOD - Admin', 'Command HOD - Intelligence', 'Command HOD - Operations',$old$,
+    $new$'Command HOD - Admin', 'Command HOD - Intelligence', 'Command HOD - Operations', 'Command HOD - Parade',$new$);
+  v_definition := replace(v_definition,
+    $old$'Operations', 'Intelligence', 'Patrol Officer'$old$,
+    $new$'Operations', 'Intelligence', 'Parade', 'Patrol Officer'$new$);
+  v_definition := replace(v_definition,
+    $old$'Admin', 'Operations', 'Intelligence')$old$,
+    $new$'Admin', 'Operations', 'Intelligence', 'Parade')$new$);
 
   IF position('State Head - Parade' IN v_definition) = 0
      OR position('Division HOD - Parade' IN v_definition) = 0
      OR position('Command HOD - Parade' IN v_definition) = 0
-     OR position('''Parade''' IN v_definition) = 0 THEN
+     OR position($needle$'Parade'$needle$ IN v_definition) = 0 THEN
     RAISE EXCEPTION 'Could not safely extend all Parade allowlists; no change applied';
   END IF;
 
