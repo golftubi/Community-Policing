@@ -200,6 +200,19 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - The same Command user was denied a patrol assignment for a sibling LGA Command.
 - The transaction rolled back; no incidents, patrol assignments or directory records persisted.
 
+#### 12. `20270101170000_staging_case_child_resource_rls`
+
+- Replaced role-only `case_note` and `evidence` policies with parent-case authorization.
+- Notes and evidence inherit the parent case's department, Division and Command scope for SELECT, INSERT and UPDATE.
+- Updates retain both `USING` and `WITH CHECK`; deletion remains administrator-only.
+
+### Incident and case form alignment
+
+- Incident reporting now presents the five approved departments to full-scope Overwatch users and locks department-scoped users to their own department. Field officers are fixed to Operations for intake.
+- Case registration now requires Department and Command assignment through the shared scope component; case forms inherit the caller's department where applicable.
+- App passes verified profile scope to Incident and Case modules.
+- The `case_note` and `evidence` UI continues to attach records to an existing case; database policies now inherit that case's scope.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -214,7 +227,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 ## Next sequence
 
 1. Complete browser-based staging acceptance of the latest READY preview, including all Department/Command assignment forms and role-specific visibility.
-2. Audit remaining operational tables (especially officer roster, case evidence and any additional operations resources) for geographic and department isolation.
+2. Audit remaining operational tables (especially officer roster, additional case/operation tables and citizen-submitted intake) for geographic and department isolation.
 3. Complete the database station-column dependency migration for camera, command, division, officer, plate_scan, occurrence_book and vehicle; retain the legacy Station table until all FKs, functions, views and UI dependencies have moved.
 4. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 5. Complete role-by-role positive/negative tests for State, Division, LGA Command, LCDA Command, all five departments and field officers.
