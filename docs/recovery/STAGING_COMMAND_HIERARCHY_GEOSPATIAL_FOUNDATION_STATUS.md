@@ -237,6 +237,20 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - `officer_credential`, `push_config` and `suspect_case` have RLS enabled and no anon/authenticated table privileges; they remain inaccessible directly through the Data API.
 - `station` and `link` are now administrator-only pending their replacement/scoped implementation.
 
+#### 16. `20270101200000_staging_officer_command_role_constraint`
+
+- Replaced the officer `lnsc_role` CHECK constraint to remove the obsolete `Station Officer` value and accept `Command Officer`.
+- Added the five-department State, Division and Command HOD labels, including Provost and Parade.
+- No officer rows existed when this constraint was changed.
+
+### Station dependency retirement preflight
+
+- A complete application source scan found no Station identifiers in active app JS/JSX/TS/TSX. The only remaining source matches are in `docs/recovery/original-database.types.ts`, an archived original-schema snapshot.
+- Database dependency inspection found no foreign keys referencing `public.station`, no functions, views, triggers or RLS policies containing Station references, and no Station-dependent indexes except legacy indexes on the station columns themselves.
+- `public.station` and every table containing legacy station fields currently have zero rows.
+- The `station` table is now administrator-only and all active UI uses Command.
+- Legacy station columns and the empty table have **not** been dropped. Their retirement is the remaining destructive schema operation and requires explicit approval, even though the preflight found no live data or database dependencies.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -252,7 +266,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 
 1. Complete browser-based staging acceptance of the latest READY preview, including all Department/Command assignment forms and role-specific visibility.
 2. Audit remaining operational tables (especially officer roster, additional case/operation tables and citizen-submitted intake) for geographic and department isolation.
-3. Complete the database station-column dependency migration for camera, command, division, officer, plate_scan, occurrence_book and vehicle; retain the legacy Station table until all FKs, functions, views and UI dependencies have moved.
+3. Obtain approval to drop the empty legacy `public.station` table and remaining station columns after the completed dependency preflight; then apply and verify that retirement migration.
 4. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 5. Complete role-by-role positive/negative tests for State, Division, LGA Command, LCDA Command, all five departments and field officers.
 6. Resolve leaked-password protection and review remaining SECURITY DEFINER RPC warnings individually.
