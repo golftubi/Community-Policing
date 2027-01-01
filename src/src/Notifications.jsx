@@ -67,7 +67,7 @@ export default function Notifications({ userId, onNavigate }) {
     const { data } = await supabase
       .from('notification')
       .select('id, title, message, link, read, is_emergency_broadcast, created_at')
-      .eq('user_id', userId)
+      .or(`user_id.eq.${userId},user_id.eq.all`)
       .order('created_at', { ascending: false })
       .limit(40)
     const rows = data || []
@@ -82,9 +82,11 @@ export default function Notifications({ userId, onNavigate }) {
       .channel(`notif-${userId}`)
       .on(
         'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'notification', filter: `user_id=eq.${userId}` },
+        { event: 'INSERT', schema: 'public', table: 'notification' },
         (payload) => {
           const n = payload.new
+          // Realtime is also authorized by notification-table RLS; retain an explicit client-side scope check.
+          if (n.user_id !== userId && n.user_id !== 'all') return
           if (seen.current.has(n.id)) return
           seen.current.add(n.id)
           setItems((prev) => [n, ...prev].slice(0, 40))
