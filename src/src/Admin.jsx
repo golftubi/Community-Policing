@@ -13,18 +13,18 @@ const RANKS = [
 ]
 
 const LNSC_ROLES = [
-  'State Head - Admin', 'State Head - Intelligence', 'State Head - Operations', 'State Head - Provost',
+  'State Head - Admin', 'State Head - Intelligence', 'State Head - Operations', 'State Head - Provost', 'State Head - Parade',
   'Divisional Commander', 'Deputy Divisional Commander', 'Assistant Divisional Commander',
-  'Division HOD - Admin', 'Division HOD - Intelligence', 'Division HOD - Operations', 'Division HOD - Provost',
+  'Division HOD - Admin', 'Division HOD - Intelligence', 'Division HOD - Operations', 'Division HOD - Provost', 'Division HOD - Parade',
   'Parade Instructor',
   'Corps Superintendent', 'Deputy Corps Superintendent',
-  'Command HOD - Admin', 'Command HOD - Intelligence', 'Command HOD - Operations', 'Command HOD - Provost',
+  'Command HOD - Admin', 'Command HOD - Intelligence', 'Command HOD - Operations', 'Command HOD - Provost', 'Command HOD - Parade',
   'Command Officer', 'Assistant',
   'Field Officer - Intelligence', 'Field Officer - Operations',
 ]
 
 const POLICE_ROLES = [
-  'Super Admin', 'Admin', 'Operations', 'Intelligence', 'Patrol Officer', 'Command Officer', 'Read-only Auditor',
+  'Super Admin', 'Admin', 'Operations', 'Intelligence', 'Provost', 'Parade', 'Patrol Officer', 'Command Officer', 'Read-only Auditor',
 ]
 
 const PERMISSION_MATRIX = [
@@ -101,7 +101,7 @@ function AddOfficerModal({ onClose, onCreated }) {
           <label>
             Department
             <select value={form.department} onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}>
-              {['Admin', 'Operations', 'Intelligence'].map((d) => <option key={d} value={d}>{d}</option>)}
+              {['Admin', 'Operations', 'Intelligence', 'Provost', 'Parade'].map((d) => <option key={d} value={d}>{d}</option>)}
             </select>
           </label>
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
@@ -255,7 +255,7 @@ function OfficerRosterTab({ myScope }) {
         </select>
         <select className="filter-select" value={deptFilter} onChange={(e) => setDeptFilter(e.target.value)}>
           <option>All Departments</option>
-          {['Admin', 'Operations', 'Intelligence'].map((d) => <option key={d} value={d}>{d}</option>)}
+          {['Admin', 'Operations', 'Intelligence', 'Provost', 'Parade'].map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
       </div>
       {canManage && (
@@ -416,7 +416,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
                 <label>
                   Department
                   <select value={form.department} onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}>
-                    {['Admin', 'Operations', 'Intelligence'].map((d) => <option key={d} value={d}>{d}</option>)}
+                    {['Admin', 'Operations', 'Intelligence', 'Provost', 'Parade'].map((d) => <option key={d} value={d}>{d}</option>)}
                   </select>
                 </label>
               )}
