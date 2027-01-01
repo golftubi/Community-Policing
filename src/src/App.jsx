@@ -113,8 +113,10 @@ function Dashboard({ session }) {
     return () => { active = false }
   }, [session.user.id])
 
-  const isOfficer = Boolean(scope && scope.role !== 'admin' && scope.access_scope === 'officer')
-  const effectiveView = isOfficer && !OFFICER_VIEWS.has(view) ? 'incidents' : view
+  const isAdmin = scope.role === 'admin'
+  const isOfficer = Boolean(!isAdmin && scope.access_scope === 'officer')
+  const requestedView = view === 'admin' && !isAdmin ? (isOfficer ? 'incidents' : 'overwatch') : view
+  const effectiveView = isOfficer && !OFFICER_VIEWS.has(requestedView) ? 'incidents' : requestedView
 
   // Tapping an alert (in the bell or an OS notification) opens the right screen.
   function openFromAlert(link) {
@@ -173,7 +175,7 @@ function Dashboard({ session }) {
               <span className={`rail-item ${effectiveView === 'commands' ? 'active' : ''}`} onClick={() => setView('commands')}>Commands</span>
               <span className={`rail-item ${effectiveView === 'officers' ? 'active' : ''}`} onClick={() => setView('officers')}>Officers</span>
               <span className={`rail-item ${effectiveView === 'ob' ? 'active' : ''}`} onClick={() => setView('ob')}>Occurrence Book</span>
-              <span className={`rail-item ${effectiveView === 'admin' ? 'active' : ''}`} onClick={() => setView('admin')}>Admin</span>
+              {isAdmin && <span className={`rail-item ${effectiveView === 'admin' ? 'active' : ''}`} onClick={() => setView('admin')}>Admin</span>}
             </>
           )}
         </nav>
@@ -205,7 +207,7 @@ function Dashboard({ session }) {
         {effectiveView === 'surveillance' && <Surveillance />}
         {effectiveView === 'crimeanalysis' && <CrimeAnalysis />}
         {effectiveView === 'reports' && <Reports />}
-        {effectiveView === 'admin' && <Admin />}
+        {effectiveView === 'admin' && isAdmin && <Admin />}
       </main>
     </div>
   )
