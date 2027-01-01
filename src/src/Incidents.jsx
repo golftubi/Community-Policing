@@ -20,7 +20,7 @@ const INCIDENT_TYPES = [
 ]
 const PRIORITIES = ['Low', 'Medium', 'High', 'Critical']
 const STATUSES = ['Reported', 'Under Investigation', 'Dispatched', 'Resolved', 'Closed']
-const DEPARTMENTS = ['Admin', 'Operations', 'Intelligence']
+const DEPARTMENTS = ['Admin', 'Intelligence', 'Operations', 'Provost', 'Parade']
 
 function nowLocalDatetime() {
   const d = new Date()
@@ -86,10 +86,10 @@ function RouteBadge({ incident }) {
   return null
 }
 
-function ReportIncidentForm({ onCancel, onCreated }) {
+function ReportIncidentForm({ onCancel, onCreated, scope }) {
   const gps = useGps()
   const [form, setForm] = useState({
-    title: '', type: 'Robbery', priority: 'Medium', department: 'Operations', description: '',
+    title: '', type: 'Robbery', priority: 'Medium', department: scope?.access_scope === 'department' ? (scope.department || 'Operations') : 'Operations', description: '',
     location: '', lga: '', state: 'Lagos', incidentDate: nowLocalDatetime(),
     reporterName: '', reporterPhone: '', assignedOfficer: '', suspectInfo: '', victims: '',
     weaponInvolved: false, fatalities: 0, injuries: 0,
@@ -160,12 +160,16 @@ function ReportIncidentForm({ onCancel, onCreated }) {
               {PRIORITIES.map((p) => <option key={p} value={p}>{p}</option>)}
             </select>
           </label>
-          <label>
-            Department
-            <select value={form.department} onChange={(e) => set('department', e.target.value)}>
-              {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
-            </select>
-          </label>
+          {scope?.access_scope === 'full' ? (
+            <label>
+              Department
+              <select value={form.department} onChange={(e) => set('department', e.target.value)}>
+                {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+              </select>
+            </label>
+          ) : (
+            <p className="topbar-sub">Department: <strong>{scope?.access_scope === 'officer' ? 'Operations' : form.department}</strong></p>
+          )}
           <label>
             Description *
             <textarea required rows={4} placeholder="Full narrative of what occurred…" value={form.description} onChange={(e) => set('description', e.target.value)} />
@@ -242,7 +246,7 @@ function ReportIncidentForm({ onCancel, onCreated }) {
   )
 }
 
-export default function Incidents() {
+export default function Incidents({ scope }) {
   const [incidents, setIncidents] = useState([])
   const [statusFilter, setStatusFilter] = useState('All Statuses')
   const [deptFilter, setDeptFilter] = useState('All Departments')
@@ -282,6 +286,7 @@ export default function Incidents() {
   if (showReport) {
     return (
       <ReportIncidentForm
+            scope={scope}
         onCancel={() => setShowReport(false)}
         onCreated={() => {
           setShowReport(false)
