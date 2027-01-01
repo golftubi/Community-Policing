@@ -37,7 +37,7 @@ function FacialRecognitionTab() {
         <h4 className="report-card-title">QUERY PHOTO</h4>
         <label>
           Reference note (who / where this photo came from)
-          <input value={photoNote} onChange={(e) => setPhotoNote(e.target.value)} placeholder="e.g. CCTV still, Ikeja Station" />
+          <input value={photoNote} onChange={(e) => setPhotoNote(e.target.value)} placeholder="e.g. CCTV still, Ikeja Command" />
         </label>
         <button type="submit" className="ow-quick-btn" disabled={status.state === 'loading'}>
           {status.state === 'loading' ? 'Searching…' : '🔍 Pull candidate records'}
