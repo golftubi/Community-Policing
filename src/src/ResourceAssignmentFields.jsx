@@ -65,7 +65,7 @@ export default function ResourceAssignmentFields({ scope, value, onChange }) {
   }
 
   return (
-    <fieldset className="sheet-form" style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, margin: '8px 0' }}>
+    <fieldset disabled={!scope || scope.access_scope === 'officer'} className="sheet-form" style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 12, margin: '8px 0' }}>
       <legend>Record ownership & access scope</legend>
       {scope?.access_scope === 'full' ? (
         <label>Department
