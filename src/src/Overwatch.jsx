@@ -4,6 +4,25 @@ import { supabase } from './supabaseClient'
 import 'leaflet/dist/leaflet.css'
 
 const LAGOS_CENTER = [6.5244, 3.3792]
+const LAGOS_TIME_ZONE = 'Africa/Lagos'
+
+function getLagosDayWindow(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: LAGOS_TIME_ZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now)
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]))
+  const day = `${values.year}-${values.month}-${values.day}`
+  const [year, month, date] = day.split('-').map(Number)
+  const nextDay = new Date(Date.UTC(year, month - 1, date + 1)).toISOString().slice(0, 10)
+  return {
+    day,
+    start: `${day}T00:00:00+01:00`,
+    end: `${nextDay}T00:00:00+01:00`,
+  }
+}
 
 function StatCard({ icon, iconBg, label, value, caption }) {
   return (
@@ -34,11 +53,12 @@ function DeptBar({ label, value, max }) {
 }
 
 export default function Overwatch({ onNavigate }) {
-  const [stats, setStats] = useState({ active: 0, critical: 0, cases: 0, officers: 0, totalIncidents: 0 })
+  const [stats, setStats] = useState({ active: 0, critical: 0, cases: 0, officers: 0, totalIncidents: 0, dailyIncidents: 0, dailyCritical: 0 })
   const [recent, setRecent] = useState([])
   const [byDept, setByDept] = useState({ Admin: 0, Operations: 0, Intelligence: 0 })
   const [heatPoints, setHeatPoints] = useState([])
   const [scope, setScope] = useState(null)
+  const [lagosDay, setLagosDay] = useState(() => getLagosDayWindow())
 
   useEffect(() => {
     supabase.auth.getUser().then(async ({ data }) => {
@@ -61,40 +81,61 @@ export default function Overwatch({ onNavigate }) {
   const tierLabel = (() => {
     if (!scope) return ''
     if (scope.role === 'admin') return 'Command Center — full access, all divisions, all departments.'
-    if (scope.access_scope === 'full') return `Full access — all departments within this unit.`
+    if (scope.access_scope === 'full') return 'Full access — all departments within this unit.'
     if (scope.access_scope === 'department') return `${scope.department || 'Department'} only, within this unit.`
     return ''
   })()
 
   useEffect(() => {
+    let active = true
+    let midnightTimer
+
     async function load() {
-      const [activeRes, criticalRes, casesRes, officersRes, totalIncRes, recentRes, incByDeptRes, heatRes] = await Promise.all([
+      const window = getLagosDayWindow()
+      if (active) setLagosDay(window)
+      const [activeRes, criticalRes, casesRes, officersRes, totalIncRes, dailyIncRes, dailyCriticalRes, recentRes, incByDeptRes, heatRes] = await Promise.all([
         supabase.from('incident').select('id', { count: 'exact', head: true }).in('status', ['Reported', 'Under Investigation', 'Dispatched']),
         supabase.from('incident').select('id', { count: 'exact', head: true }).eq('priority', 'Critical'),
         supabase.from('case').select('id', { count: 'exact', head: true }).in('status', ['Open', 'Active']),
         supabase.from('officer').select('id', { count: 'exact', head: true }).eq('status', 'Active'),
         supabase.from('incident').select('id', { count: 'exact', head: true }),
-        supabase.from('incident').select('id, title, type, priority, status, created_at').order('created_at', { ascending: false }).limit(5),
+        supabase.from('incident').select('id', { count: 'exact', head: true }).gte('created_at', window.start).lt('created_at', window.end),
+        supabase.from('incident').select('id', { count: 'exact', head: true }).eq('priority', 'Critical').gte('created_at', window.start).lt('created_at', window.end),
+        supabase.from('incident').select('id, title, type, priority, status, created_at').gte('created_at', window.start).lt('created_at', window.end).order('created_at', { ascending: false }).limit(5),
         supabase.from('incident').select('department'),
         supabase.from('incident').select('latitude, longitude, title, priority').not('latitude', 'is', null).limit(200),
       ])
+      if (!active) return
       setStats({
         active: activeRes.count || 0,
         critical: criticalRes.count || 0,
         cases: casesRes.count || 0,
         officers: officersRes.count || 0,
         totalIncidents: totalIncRes.count || 0,
+        dailyIncidents: dailyIncRes.count || 0,
+        dailyCritical: dailyCriticalRes.count || 0,
       })
       setRecent(recentRes.data || [])
       const counts = { Admin: 0, Operations: 0, Intelligence: 0 }
       ;(incByDeptRes.data || []).forEach((r) => { if (counts[r.department] !== undefined) counts[r.department] += 1 })
       setByDept(counts)
       setHeatPoints(heatRes.data || [])
+
+      const untilMidnight = new Date(window.end).getTime() - Date.now() + 1000
+      midnightTimer = setTimeout(load, Math.max(1000, untilMidnight))
     }
+
     load()
+    return () => {
+      active = false
+      if (midnightTimer) clearTimeout(midnightTimer)
+    }
   }, [])
 
   const maxDept = Math.max(1, ...Object.values(byDept))
+  const dayLabel = new Date(lagosDay.start).toLocaleDateString('en-GB', {
+    timeZone: LAGOS_TIME_ZONE, day: '2-digit', month: 'short', year: 'numeric',
+  })
 
   return (
     <div className="ow-screen">
@@ -103,19 +144,19 @@ export default function Overwatch({ onNavigate }) {
       <p className="ow-sub">{tierLabel}</p>
 
       <div className="stat-grid">
-        <StatCard icon="📄" iconBg="rgba(79,124,214,0.15)" label="ACTIVE INCIDENTS" value={stats.active} caption={`${stats.totalIncidents} total on record`} />
+        <StatCard icon="📄" iconBg="rgba(79,124,214,0.15)" label="ACTIVE INCIDENTS" value={stats.active} caption="All unresolved incidents" />
         <StatCard icon="⚠" iconBg="rgba(193,72,60,0.15)" label="CRITICAL PRIORITY" value={stats.critical} caption="Requires immediate action" />
-        <StatCard icon="🔒" iconBg="rgba(76,148,132,0.15)" label="ACTIVE CASES" value={stats.cases} caption="Intelligence files open" />
+        <StatCard icon="🔒" iconBg="rgba(76,148,132,0.15)" label="ACTIVE CASES" value={stats.cases} caption="All open cases" />
         <StatCard icon="👥" iconBg="rgba(140,110,214,0.15)" label="OFFICERS ACTIVE" value={stats.officers} caption="On roster" />
       </div>
 
       <div className="ow-card">
         <div className="ow-card-head">
-          <h3>Recent Incidents</h3>
+          <h3>Recent Incidents — Today (Lagos)</h3>
           <button className="ow-link" onClick={() => onNavigate?.('incidents')}>View all</button>
         </div>
         {recent.length === 0 ? (
-          <p className="empty-row">No incidents reported yet.</p>
+          <p className="empty-row">No incidents reported today in Lagos.</p>
         ) : (
           <div className="ow-recent-list">
             {recent.map((r) => (
@@ -153,10 +194,11 @@ export default function Overwatch({ onNavigate }) {
 
       <div className="ow-sitrep">
         <div className="ow-sitrep-head">📋 DAILY SITREP</div>
-        <p className="ow-sitrep-date">As of {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })} — State Command</p>
-        <div className="ow-sitrep-row"><span>Total incidents on record</span><span className="mono">{stats.totalIncidents}</span></div>
-        <div className="ow-sitrep-row"><span>Active incidents</span><span className="mono">{stats.active}</span></div>
-        <div className="ow-sitrep-row"><span>Critical priority</span><span className="mono">{stats.critical}</span></div>
+        <p className="ow-sitrep-date">Lagos calendar day: {dayLabel} (WAT, UTC+1)</p>
+        <div className="ow-sitrep-row"><span>Incidents reported today</span><span className="mono">{stats.dailyIncidents}</span></div>
+        <div className="ow-sitrep-row"><span>Critical incidents reported today</span><span className="mono">{stats.dailyCritical}</span></div>
+        <div className="ow-sitrep-row"><span>Active incidents (all unresolved)</span><span className="mono">{stats.active}</span></div>
+        <div className="ow-sitrep-row"><span>Active cases (all open)</span><span className="mono">{stats.cases}</span></div>
       </div>
 
       <div className="ow-quick-action">
