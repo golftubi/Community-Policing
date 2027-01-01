@@ -303,7 +303,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
     role: profile.role || 'user',
     accessScope: profile.access_scope || 'department',
     department: profile.department || 'Operations',
-    orgLevel: profile.org_level || 'Command',
+    orgLevel: profile.access_scope === 'officer' ? 'Command' : (profile.org_level || 'Command'),
     divisionId: profile.division_id || '',
     commandId: profile.command_id || '',
     policeRole: profile.police_role || 'Operations',
@@ -381,9 +381,15 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
               <label>
                 Posted at
                 <select value={form.orgLevel} onChange={(e) => setForm((f) => ({ ...f, orgLevel: e.target.value }))}>
-                  <option value="State">State / HQ</option>
-                  <option value="Division">Division</option>
-                  <option value="Command">Command</option>
+                  {form.accessScope === 'officer' ? (
+                    <option value="Command">Command</option>
+                  ) : (
+                    <>
+                      <option value="State">State / HQ</option>
+                      <option value="Division">Division</option>
+                      <option value="Command">Command</option>
+                    </>
+                  )}
                 </select>
               </label>
               {form.orgLevel !== 'State' && (
@@ -406,7 +412,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
               )}
               <label>
                 Access tier
-                <select value={form.accessScope} onChange={(e) => setForm((f) => ({ ...f, accessScope: e.target.value }))}>
+                <select value={form.accessScope} onChange={(e) => setForm((f) => ({ ...f, accessScope: e.target.value, orgLevel: e.target.value === 'officer' ? 'Command' : f.orgLevel }))}>
                   <option value="full">Full {levelLabel} access — {fullRoleExamples}</option>
                   <option value="department">{levelLabel} department only — {deptRoleExamples}</option>
                   <option value="officer">Officer — report incidents and register cases only</option>
