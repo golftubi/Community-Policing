@@ -182,9 +182,23 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 
 - Rollback-only Parade profile assignment through the public audited RPC succeeded and rolled back.
 - Rollback-only authenticated test passed for Parade informant access: own department + child LCDA allowed; Intelligence department, sibling LGA and department reassignment denied.
-- All 12 scoped resource tables currently contain zero rows in staging; no real resource data was modified.
-- Policy catalog confirms one SELECT, INSERT, UPDATE and DELETE policy on each of the 11 operational resources checked (body-camera recordings, camera, drone, drone missions, informant, plate scan, reward points, surveillance record, suspect, vehicle and watchlist).
+- All 13 scoped operational resource tables currently contain zero rows in staging; no real resource data was modified.
+- Policy catalog confirms one SELECT, INSERT, UPDATE and DELETE policy on each of the 12 operational resources checked (including patrol assignments) (body-camera recordings, camera, drone, drone missions, informant, plate scan, reward points, surveillance record, suspect, vehicle and watchlist).
 - The synthetic provisioner test profile is unchanged after rollback; no provisioner appointment or identity creation occurred.
+
+#### 11. `20270101160000_staging_patrol_assignment_scope`
+
+- Added Division, Command and department ownership to patrol assignments.
+- Added a trigger that derives assignment ownership from its source incident; callers cannot choose or override those fields.
+- The trigger rejects incidents without a verified Division, Command and approved department classification.
+- If a vehicle or lead officer is selected, the trigger verifies that asset/person is within the caller's scope; the lead officer must be in Operations and in the incident Division.
+- Replaced broad Operations-role `ALL` access with explicit SELECT, INSERT and UPDATE policies for full Overwatch within geographic scope or Operations department access within its geographic scope. Deletes remain administrator-only.
+
+### Patrol-assignment verification
+
+- Rollback-only authenticated Operations Command test inserted a patrol assignment for an incident in its own LGA Command; the trigger populated Division, Command and department from the incident.
+- The same Command user was denied a patrol assignment for a sibling LGA Command.
+- The transaction rolled back; no incidents, patrol assignments or directory records persisted.
 
 ## Not yet done
 
@@ -200,7 +214,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 ## Next sequence
 
 1. Complete browser-based staging acceptance of the latest READY preview, including all Department/Command assignment forms and role-specific visibility.
-2. Audit remaining operational tables (especially officer roster, patrol assignments and other case/operations resources) for geographic and department isolation.
+2. Audit remaining operational tables (especially officer roster, case evidence and any additional operations resources) for geographic and department isolation.
 3. Complete the database station-column dependency migration for camera, command, division, officer, plate_scan, occurrence_book and vehicle; retain the legacy Station table until all FKs, functions, views and UI dependencies have moved.
 4. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 5. Complete role-by-role positive/negative tests for State, Division, LGA Command, LCDA Command, all five departments and field officers.
