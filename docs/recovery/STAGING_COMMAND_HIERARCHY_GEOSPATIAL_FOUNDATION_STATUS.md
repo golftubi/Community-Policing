@@ -224,3 +224,15 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 8. Implement and test point-in-polygon routing, written-address corroboration and GPS accuracy handling.
 
 No production deployment, data change, push configuration change, officer provisioning or launch is authorized by this staging work.
+
+
+## Follow-up source audit and preview status (2027-01-01)
+
+- Active application files inspected include App, Admin, Officers, Incidents, CaseFiles, ResourceAssignmentFields, Intelligence, Surveillance, Dispatch and OccurrenceBook.
+- No active Station/station_id/station_name/assigned_station/StationsTab references were found in the inspected files.
+- The Officers department filter initially exposed only Admin, Operations and Intelligence, omitting the approved Provost and Parade departments. Corrected it to expose all five departments in commit `b3a3757f8106d8797dfd25f9115ecbc91f4b6d18`.
+- Admin role selectors and resource assignment selectors include the five approved departments; Incident form department options also include all five.
+- The staging retirement migration is stored in the application's migration directory at `src/supabase/migrations/20270101122843_staging_remove_legacy_station_schema.sql`. A duplicate copy briefly created outside the app root was removed; the canonical in-app migration remains committed.
+- Vercel's staging Git integration has a preview build in progress for an earlier branch commit (`997385fcaaf7d50457bbb0ceb4c8c2b3f18331ba`). It does not include the subsequent Officers filter fix.
+- A manual fresh preview deployment request was rejected by Vercel with HTTP 402: the free daily API deployment limit (more than 100 deployments) has been reached; retry window reported as 24 hours. No billing or plan changes were made.
+- The currently visible build is not an acceptance candidate until a READY deployment is confirmed for the latest branch commit, including the Officers filter fix.
