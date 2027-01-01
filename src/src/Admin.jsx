@@ -327,6 +327,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
     readOnly: profile.read_only || false,
   })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
+  const [reason, setReason] = useState('')
 
   useEffect(() => {
     supabase.from('division').select('id, name').order('name').then(({ data }) => setDivisions(data || []))
@@ -340,21 +341,23 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
 
   async function handleSubmit(e) {
     e.preventDefault()
+    if (reason.trim().length < 10) {
+      setStatus({ state: 'error', message: 'Enter an access-change reason of at least 10 characters.' })
+      return
+    }
     setStatus({ state: 'submitting', message: '' })
-    const division = divisions.find((d) => d.id === form.divisionId)
-    const command = commands.find((c) => c.id === form.commandId)
-    const { error } = await supabase.from('profiles').update({
-      role: form.role,
-      access_scope: form.role === 'admin' ? 'full' : form.accessScope,
-      department: form.accessScope === 'department' ? form.department : null,
-      org_level: form.orgLevel,
-      division_id: form.orgLevel === 'State' ? null : form.divisionId || null,
-      division_name: form.orgLevel === 'State' ? null : division?.name || null,
-      command_id: form.orgLevel === 'Command' ? form.commandId || null : null,
-      command_name: form.orgLevel === 'Command' ? command?.name || null : null,
-      police_role: form.policeRole,
-      read_only: form.readOnly,
-    }).eq('id', profile.id)
+    const { error } = await supabase.rpc('update_profile_access', {
+      p_target_profile_id: profile.id,
+      p_role: form.role,
+      p_access_scope: form.role === 'admin' ? 'full' : form.accessScope,
+      p_department: form.accessScope === 'department' ? form.department : null,
+      p_org_level: form.orgLevel,
+      p_division_id: form.orgLevel === 'State' ? null : form.divisionId || null,
+      p_command_id: form.orgLevel === 'Command' ? form.commandId || null : null,
+      p_police_role: form.policeRole,
+      p_read_only: form.readOnly,
+      p_reason: reason.trim(),
+    })
     if (error) {
       setStatus({ state: 'error', message: error.message })
       return
@@ -385,7 +388,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
         <form onSubmit={handleSubmit} className="sheet-form">
           <label>
             Role
-            <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
+            <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value, policeRole: e.target.value === 'admin' ? 'Super Admin' : (['Super Admin', 'Admin'].includes(f.policeRole) ? 'Operations' : f.policeRole) }))}>
               <option value="user">user</option>
               <option value="admin">admin — Command Center (unrestricted: all divisions, all departments)</option>
             </select>
@@ -439,8 +442,12 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
           <label>
             Police role (display label)
             <select value={form.policeRole} onChange={(e) => setForm((f) => ({ ...f, policeRole: e.target.value }))}>
-              {POLICE_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              {(form.role === 'admin' ? ['Super Admin'] : POLICE_ROLES.filter((r) => !['Super Admin', 'Admin'].includes(r))).map((r) => <option key={r} value={r}>{r}</option>)}
             </select>
+          </label>
+          <label>
+            Reason for access change (required)
+            <textarea value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} minLength={10} required placeholder="Record the authorisation and operational reason (10–500 characters)." />
           </label>
           <label className="report-checkbox">
             <input type="checkbox" checked={form.readOnly} onChange={(e) => setForm((f) => ({ ...f, readOnly: e.target.checked }))} />
