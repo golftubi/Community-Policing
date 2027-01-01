@@ -114,6 +114,25 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - These columns/tables are retained pending a dependency and data-preservation migration. Counts for `station`, `officer`, `camera`, `plate_scan`, `vehicle`, `occurrence_book`, `command` and `division` are currently zero in staging.
 - No legacy columns or tables were dropped. `vehicle` still needs a canonical `command_id` assignment before the station fields can be retired.
 
+#### 6. `20270101133000_staging_occurrence_book_geographic_rls`
+
+- Retained the existing Operations/Intelligence module gate for Occurrence Book access.
+- Added full-scope geographic checks and department-scope matching (`department` must match the Operations/Intelligence module role).
+- Occurrence Book reads and inserts now resolve the entry's Command and enforce State/Division/Command scope, including LGA-to-LCDA inheritance.
+
+### Occurrence Book RLS verification
+
+- Rollback-only authenticated-role test: an Operations department user at an LGA Command could insert an entry for its child LCDA.
+- The same user was denied when attempting an entry for a sibling LGA Command.
+- Test transaction rolled back; no ledger entries or synthetic directory rows persisted.
+
+### Wider operational-resource RLS audit
+
+- Additional policies still use department-role checks without geographic predicates: body-camera recordings, cameras, drones, drone missions, informants, plate scans, reward points, surveillance records, suspects and watchlists.
+- `vehicle` currently has no canonical `command_id`/`division_id` pair; it still relies on legacy station fields.
+- These policies are not being bulk-rewritten until each resource's owning department and the canonical department registry are reconciled. Existing role labels alone are not a safe substitute for the user's approved six-tier authority model.
+- `command` and `division` directory SELECT remain available to authenticated users by design; write access remains admin-only.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -127,7 +146,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 ## Next sequence
 
 1. Complete the remaining database station-column dependency migration (including `vehicle.command_id`), then run the frontend build and staging UI acceptance for the Command-only refactor.
-2. Add the canonical department registry after the organisational department list is confirmed.
+2. Confirm the canonical department registry and resource-to-department ownership; then remediate the wider operational-resource RLS policies.
 3. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 4. Rework authorization helpers, profile assignment RPC and RLS to implement the six approved Overwatch/department combinations plus restricted field-officer access.
 5. Add positive and negative cross-division, cross-command and cross-department tests.
