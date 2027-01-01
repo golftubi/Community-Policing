@@ -113,8 +113,8 @@ function Dashboard({ session }) {
     return () => { active = false }
   }, [session.user.id])
 
-  const isAdmin = scope.role === 'admin'
-  const isOfficer = Boolean(!isAdmin && scope.access_scope === 'officer')
+  const isAdmin = scope?.role === 'admin'
+  const isOfficer = Boolean(scope && !isAdmin && scope.access_scope === 'officer')
   const requestedView = view === 'admin' && !isAdmin ? (isOfficer ? 'incidents' : 'overwatch') : view
   const effectiveView = isOfficer && !OFFICER_VIEWS.has(requestedView) ? 'incidents' : requestedView
 
