@@ -333,7 +333,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
       p_target_profile_id: profile.id,
       p_role: form.role,
       p_access_scope: form.role === 'admin' ? 'full' : form.accessScope,
-      p_department: form.accessScope === 'department' ? form.department : null,
+      p_department: ['department', 'officer'].includes(form.accessScope) ? form.department : null,
       p_org_level: form.orgLevel,
       p_division_id: form.orgLevel === 'State' ? null : form.divisionId || null,
       p_command_id: form.orgLevel === 'Command' ? form.commandId || null : null,
@@ -412,7 +412,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
                   <option value="officer">Officer — report incidents and register cases only</option>
                 </select>
               </label>
-              {form.accessScope === 'department' && (
+              {['department', 'officer'].includes(form.accessScope) && (
                 <label>
                   Department
                   <select value={form.department} onChange={(e) => setForm((f) => ({ ...f, department: e.target.value }))}>
