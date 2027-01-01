@@ -74,7 +74,7 @@ const VIEW_TITLES = {
   divisions: { title: 'Divisions', sub: 'Organisational structure, drill into commands per division.' },
   commands: { title: 'Commands', sub: 'All commands across the state, searchable by division.' },
   officers: { title: 'Officers', sub: 'Roster filtered by your access — department, division, rank.' },
-  ob: { title: 'Occurrence Book', sub: 'Append-only, hash-chained station ledger.' },
+  ob: { title: 'Occurrence Book', sub: 'Append-only, hash-chained Command ledger.' },
   crimeanalysis: { title: 'Crime Analysis', sub: 'Incident trends by type, LGA and priority.' },
   reports: { title: 'Reports', sub: 'Daily, weekly and monthly summaries.' },
 }
