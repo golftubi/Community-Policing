@@ -40,7 +40,6 @@ function FacialRecognitionTab() {
           Reference note (who / where this photo came from)
           <input value={photoNote} onChange={(e) => setPhotoNote(e.target.value)} placeholder="e.g. CCTV still, Ikeja Command" />
         </label>
-        <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
         <button type="submit" className="ow-quick-btn" disabled={status.state === 'loading'}>
           {status.state === 'loading' ? 'Searching…' : '🔍 Pull candidate records'}
         </button>
@@ -141,6 +140,7 @@ function ANPRScannerTab({ scope }) {
           Scan location
           <input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Junction / landmark" />
         </label>
+        <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
         <button type="submit" className="ow-quick-btn" disabled={status.state === 'loading'}>
           {status.state === 'loading' ? 'Checking…' : '🚓 Read & Check Plate'}
         </button>
@@ -268,7 +268,7 @@ function CCTVNetworkTab({ scope }) {
 
 function UploadBodyCamModal({ onClose, onCreated, scope }) {
   const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
-  const [form, setForm = useState({ officerName: '', shiftDate: new Date().toISOString().slice(0, 10), location: '', duration: '', recordingUrl: '' })
+  const [form, setForm] = useState({ officerName: '', shiftDate: new Date().toISOString().slice(0, 10), location: '', duration: '', recordingUrl: '' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
   async function handleSubmit(e) {
@@ -300,6 +300,7 @@ function UploadBodyCamModal({ onClose, onCreated, scope }) {
           <label>Footage URL (if already uploaded elsewhere)
             <input value={form.recordingUrl} onChange={(e) => setForm((f) => ({ ...f, recordingUrl: e.target.value }))} placeholder="https://…" />
           </label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Logging…' : '💾 Log to Evidence Base'}
@@ -344,7 +345,7 @@ function BodyCamerasTab({ scope }) {
 
 function RegisterDroneModal({ onClose, onCreated, scope }) {
   const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
-  const [form, setForm = useState({ name: '', serial: '', model: '', location: '' })
+  const [form, setForm] = useState({ name: '', serial: '', model: '', location: '' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
   async function handleSubmit(e) {
@@ -365,6 +366,7 @@ function RegisterDroneModal({ onClose, onCreated, scope }) {
           <label>Serial<input required value={form.serial} onChange={(e) => setForm((f) => ({ ...f, serial: e.target.value }))} /></label>
           <label>Model<input value={form.model} onChange={(e) => setForm((f) => ({ ...f, model: e.target.value }))} /></label>
           <label>Location<input value={form.location} onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))} /></label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Registering…' : 'Register'}
