@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabaseClient'
+import ResourceAssignmentFields from './ResourceAssignmentFields'
 
 const CLASSIFICATIONS = [
   'Surveillance','Undercover Operation','Informant Report','Threat Assessment',
@@ -8,7 +9,8 @@ const CLASSIFICATIONS = [
 const PRIORITIES = ['Low', 'Medium', 'High', 'Critical']
 const CLEARANCES = ['Restricted', 'Confidential', 'Secret']
 
-function RegisterCaseModal({ onClose, onCreated }) {
+function RegisterCaseModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: 'Intelligence', division_id: '', command_id: '' })
   const [form, setForm] = useState({
     title: '', classification: 'Surveillance', priority: 'Medium', clearance: 'Confidential',
     openDate: new Date().toISOString().slice(0, 10), leadInvestigator: '', summary: '',
@@ -24,6 +26,7 @@ function RegisterCaseModal({ onClose, onCreated }) {
     setStatus({ state: 'submitting', message: '' })
     const { data: userData } = await supabase.auth.getUser()
     const { error } = await supabase.from('case').insert({
+      ...assignment,
       title: form.title,
       classification: form.classification,
       priority: form.priority,
@@ -32,7 +35,6 @@ function RegisterCaseModal({ onClose, onCreated }) {
       lead_officer_name: form.leadInvestigator || null,
       summary: form.summary,
       status: 'Open',
-      department: 'Intelligence',
       created_by: userData?.user?.id || null,
     })
     if (error) {
@@ -89,6 +91,7 @@ function RegisterCaseModal({ onClose, onCreated }) {
             Summary *
             <textarea required rows={4} value={form.summary} onChange={(e) => set('summary', e.target.value)} />
           </label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Registering…' : '+ Register Case'}
@@ -236,7 +239,7 @@ function CaseDetail({ caseFile, onBack }) {
   )
 }
 
-export default function CaseFiles() {
+export default function CaseFiles({ scope }) {
   const [cases, setCases] = useState([])
   const [search, setSearch] = useState('')
   const [showRegister, setShowRegister] = useState(false)
@@ -310,7 +313,7 @@ export default function CaseFiles() {
       )}
 
       {showRegister && (
-        <RegisterCaseModal onClose={() => setShowRegister(false)} onCreated={load} />
+        <RegisterCaseModal scope={scope} onClose={() => setShowRegister(false)} onCreated={load} />
       )}
     </div>
   )
