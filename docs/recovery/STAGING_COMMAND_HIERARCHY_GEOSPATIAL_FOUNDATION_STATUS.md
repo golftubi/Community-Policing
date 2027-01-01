@@ -91,6 +91,29 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - No staging app deployment was initiated.
 - Production was not accessed or changed.
 
+#### 5. `20270101130000_staging_command_scope_rls_hardening`
+
+- Updated `private.in_org_scope()` so Division scope includes only Commands in that Division.
+- Command scope now includes the assigned Command and its direct child LCDA Commands; an LCDA Command does not inherit its parent LGA or sibling Commands.
+- Updated incident and case SELECT, INSERT and UPDATE policies to enforce geographic scope for full and department access.
+- Department-scoped access remains restricted to the profile's own department and geographic scope.
+- Field-officer incident/case access is restricted to own-created records, Command-level profiles and their Command hierarchy.
+- UPDATE policies retain both `USING` and `WITH CHECK` geographic predicates to prevent moving records outside the caller's scope.
+
+### Scope verification
+
+- Rollback-only synthetic test covered LGA self + child-LCDA inclusion, sibling-LGA exclusion, cross-Division exclusion, LCDA self-only scope, Division scope and State scope.
+- All assertions passed; transaction rolled back and no test profile changes or directory records persisted.
+- The existing synthetic staging identity used for the test was not appointed as a provisioner and its profile changes were rolled back.
+- Re-inspection confirms the incident INSERT policy now includes geographic checks for full and department scopes; case INSERT/SELECT/UPDATE and incident SELECT/UPDATE retain their scope checks.
+
+### Remaining legacy database references
+
+- Frontend JSX/JS audit found no remaining `station`, `station_id`, `station_name` or `StationsTab` references in the reviewed application components.
+- The database still contains legacy station columns in `camera`, `command`, `division`, `officer`, `plate_scan`, `occurrence_book` and `vehicle`, plus the empty `public.station` table.
+- These columns/tables are retained pending a dependency and data-preservation migration. Counts for `station`, `officer`, `camera`, `plate_scan`, `vehicle`, `occurrence_book`, `command` and `division` are currently zero in staging.
+- No legacy columns or tables were dropped. `vehicle` still needs a canonical `command_id` assignment before the station fields can be retired.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -98,12 +121,12 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - No verified boundary polygons imported.
 - No point-in-polygon routing enabled.
 - No Station table or legacy station columns dropped.
-- No staging application deployment or browser UI acceptance performed; source changes are committed but not yet built or deployed.
+- No staging application deployment or browser UI acceptance performed; source changes are committed but not yet built or deployed. The staging deployment lookup was unavailable during this run, so no build result is claimed.
 - No production changes.
 
 ## Next sequence
 
-1. Complete a source-wide Station-reference audit, run the frontend build, and perform staging UI acceptance for the Command-only refactor.
+1. Complete the remaining database station-column dependency migration (including `vehicle.command_id`), then run the frontend build and staging UI acceptance for the Command-only refactor.
 2. Add the canonical department registry after the organisational department list is confirmed.
 3. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 4. Rework authorization helpers, profile assignment RPC and RLS to implement the six approved Overwatch/department combinations plus restricted field-officer access.
