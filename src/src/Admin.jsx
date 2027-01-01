@@ -19,12 +19,12 @@ const LNSC_ROLES = [
   'Parade Instructor',
   'Corps Superintendent', 'Deputy Corps Superintendent',
   'Command HOD - Admin', 'Command HOD - Intelligence', 'Command HOD - Operations', 'Command HOD - Provost',
-  'Station Officer', 'Assistant',
+  'Command Officer', 'Assistant',
   'Field Officer - Intelligence', 'Field Officer - Operations',
 ]
 
 const POLICE_ROLES = [
-  'Super Admin', 'Admin', 'Operations', 'Intelligence', 'Patrol Officer', 'Station Officer', 'Read-only Auditor',
+  'Super Admin', 'Admin', 'Operations', 'Intelligence', 'Patrol Officer', 'Command Officer', 'Read-only Auditor',
 ]
 
 const PERMISSION_MATRIX = [
