@@ -65,7 +65,7 @@ export default function Officers() {
           onChange={(e) => setSearch(e.target.value)}
         />
         <select className="filter-select" value={department} onChange={(e) => setDepartment(e.target.value)}>
-          {['All', 'Admin', 'Operations', 'Intelligence'].map((d) => <option key={d} value={d}>{d}</option>)}
+          {['All', 'Admin', 'Intelligence', 'Operations', 'Provost', 'Parade'].map((d) => <option key={d} value={d}>{d}</option>)}
         </select>
         <select className="filter-select" value={divisionFilter} onChange={(e) => setDivisionFilter(e.target.value)}>
           <option value="All">All divisions</option>
