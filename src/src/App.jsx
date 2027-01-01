@@ -1,3 +1,84 @@
+import { useEffect, useState } from 'react'
+import { supabase } from './supabaseClient'
+import Overwatch from './Overwatch'
+import Incidents from './Incidents'
+import CaseFiles from './CaseFiles'
+import Admin from './Admin'
+import Dispatch from './Dispatch'
+import Divisions from './Divisions'
+import Commands from './Commands'
+import Officers from './Officers'
+import OccurrenceBook from './OccurrenceBook'
+import Intelligence from './Intelligence'
+import Surveillance from './Surveillance'
+import CrimeAnalysis from './CrimeAnalysis'
+import Reports from './Reports'
+import Notifications from './Notifications'
+import { releaseThisDevice } from './push'
+
+function LoginScreen() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(e) {
+    e.preventDefault()
+    setError('')
+    setSubmitting(true)
+    const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (error) setError(error.message)
+    setSubmitting(false)
+  }
+
+  return (
+    <div className="auth-screen">
+      <div className="auth-panel">
+        <div className="auth-mark">
+          <span className="auth-mark-name">Community Policing</span>
+        </div>
+        <p className="auth-sub">Sign in with your officer credentials to reach the operations console.</p>
+        <form onSubmit={handleSubmit} className="auth-form">
+          <label>
+            Email
+            <input
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="username"
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              required
+            />
+          </label>
+          {error ? <p className="auth-error">{error}</p> : null}
+          <button type="submit" disabled={submitting}>
+            {submitting ? 'Signing in…' : 'Sign in'}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+const VIEW_TITLES = {
+  dispatch: { title: 'Operations', sub: 'Live incident queue and unit dispatch.' },
+  divisions: { title: 'Divisions', sub: 'Organisational structure, drill into commands per division.' },
+  commands: { title: 'Commands', sub: 'All commands across the state, searchable by division.' },
+  officers: { title: 'Officers', sub: 'Roster filtered by your access — department, division, rank.' },
+  ob: { title: 'Occurrence Book', sub: 'Append-only, hash-chained station ledger.' },
+  crimeanalysis: { title: 'Crime Analysis', sub: 'Incident trends by type, LGA and priority.' },
+  reports: { title: 'Reports', sub: 'Daily, weekly and monthly summaries.' },
+}
+
 const PAGES_WITH_OWN_HEADER = new Set(['overwatch', 'incidents', 'casefiles', 'admin', 'intelligence', 'surveillance', 'crimeanalysis', 'reports'])
 const KNOWN_VIEWS = new Set(['overwatch', 'incidents', 'dispatch', 'casefiles', 'intelligence', 'surveillance', 'crimeanalysis', 'reports', 'divisions', 'commands', 'officers', 'ob', 'admin'])
 const OFFICER_VIEWS = new Set(['incidents', 'casefiles'])
