@@ -213,6 +213,12 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - App passes verified profile scope to Incident and Case modules.
 - The `case_note` and `evidence` UI continues to attach records to an existing case; database policies now inherit that case's scope.
 
+#### 13. `20270101180000_staging_incident_case_department_validation`
+
+- Added department-value checks to incidents and cases for Admin, Intelligence, Operations, Provost and Parade.
+- Full Overwatch and department-scoped incident/case policies now use the shared department + geographic scope helper.
+- Field-officer incident/case access remains restricted to the officer's own records, matching department and Command scope.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -220,7 +226,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - No verified boundary polygons imported.
 - No point-in-polygon routing enabled.
 - No Station table or legacy station columns dropped.
-- A Git-connected preview deployment for `community-policing-staging` completed successfully (READY) from commit `16734454c34cf180a4f21236d41e962ffbb43a0f`; preview URL: `https://community-policing-staging-l50vgt2cl-golf90002000-7945.vercel.app`. This is a preview build only. Vite emitted a non-blocking large-chunk warning (main JS bundle ~660 kB). Browser workflow acceptance remains outstanding.
+- A Git-connected preview deployment for `community-policing-staging` completed successfully (READY) from commit `0263fc0cccf4a4adeb8e0c64aba1dc03180c2e7f`; preview URL: `https://community-policing-staging-9kgrtvx4a-golf90002000-7945.vercel.app`. This is a preview build only. Vite emitted a non-blocking large-chunk warning (main JS bundle ~660 kB). **This preview is now behind the latest branch changes** (Incident and Case form alignment plus migrations 11–13); it must not be used as final UI acceptance until a fresh staging preview is built.
 - A separate preview build associated with the production Vercel project failed with `vite build` exit code 127; it was a preview target, not a production deployment. The staging project preview itself reached READY.
 - No production changes.
 
