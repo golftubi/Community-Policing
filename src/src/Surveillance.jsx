@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
+import ResourceAssignmentFields from './ResourceAssignmentFields'
 
 const TABS = ['Facial Recognition', 'ANPR Scanner', 'CCTV Network', 'Body Cameras', 'Drones']
 
@@ -39,6 +40,7 @@ function FacialRecognitionTab() {
           Reference note (who / where this photo came from)
           <input value={photoNote} onChange={(e) => setPhotoNote(e.target.value)} placeholder="e.g. CCTV still, Ikeja Command" />
         </label>
+        <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
         <button type="submit" className="ow-quick-btn" disabled={status.state === 'loading'}>
           {status.state === 'loading' ? 'Searching…' : '🔍 Pull candidate records'}
         </button>
@@ -78,7 +80,8 @@ function FacialRecognitionTab() {
   )
 }
 
-function ANPRScannerTab() {
+function ANPRScannerTab({ scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
   const [plate, setPlate] = useState('')
   const [location, setLocation] = useState('')
   const [result, setResult] = useState(null)
@@ -107,6 +110,7 @@ function ANPRScannerTab() {
     ])
     const flagged = (vehicleRes.data || []).some((v) => v.flagged) || (watchlistRes.data || []).length > 0
     const { error } = await supabase.from('plate_scan').insert({
+      ...assignment,
       plate_number: normalized,
       scan_location: location || null,
       status: flagged ? 'Flagged' : 'Cleared',
@@ -167,14 +171,15 @@ function ANPRScannerTab() {
   )
 }
 
-function RegisterCameraModal({ onClose, onCreated }) {
+function RegisterCameraModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
   const [form, setForm] = useState({ name: '', code: '', location: '', lga: '', status: 'Online' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
   async function handleSubmit(e) {
     e.preventDefault()
     setStatus({ state: 'submitting', message: '' })
-    const { error } = await supabase.from('camera').insert(form)
+    const { error } = await supabase.from('camera').insert({ ...form, ...assignment })
     if (error) { setStatus({ state: 'error', message: error.message }); return }
     onCreated()
     onClose()
@@ -194,6 +199,7 @@ function RegisterCameraModal({ onClose, onCreated }) {
               {['Online', 'Offline', 'Maintenance'].map((s) => <option key={s} value={s}>{s}</option>)}
             </select>
           </label>
+          <ResourceAssignmentFields scope={scope} value={assignment} onChange={setAssignment} />
           {status.state === 'error' && <p className="load-error">{status.message}</p>}
           <button type="submit" className="sheet-submit" disabled={status.state === 'submitting'}>
             {status.state === 'submitting' ? 'Registering…' : 'Register'}
@@ -204,7 +210,7 @@ function RegisterCameraModal({ onClose, onCreated }) {
   )
 }
 
-function CCTVNetworkTab() {
+function CCTVNetworkTab({ scope }) {
   const [cameras, setCameras] = useState([])
   const [showRegister, setShowRegister] = useState(false)
   const [detecting, setDetecting] = useState(null)
@@ -255,19 +261,21 @@ function CCTVNetworkTab() {
           <p className="topbar-sub">{detectResult.note}</p>
         </div>
       )}
-      {showRegister && <RegisterCameraModal onClose={() => setShowRegister(false)} onCreated={load} />}
+      {showRegister && <RegisterCameraModal scope={scope} onClose={() => setShowRegister(false)} onCreated={load} />}
     </div>
   )
 }
 
-function UploadBodyCamModal({ onClose, onCreated }) {
-  const [form, setForm] = useState({ officerName: '', shiftDate: new Date().toISOString().slice(0, 10), location: '', duration: '', recordingUrl: '' })
+function UploadBodyCamModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
+  const [form, setForm = useState({ officerName: '', shiftDate: new Date().toISOString().slice(0, 10), location: '', duration: '', recordingUrl: '' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
   async function handleSubmit(e) {
     e.preventDefault()
     setStatus({ state: 'submitting', message: '' })
     const { error } = await supabase.from('body_cam_recording').insert({
+      ...assignment,
       officer_name: form.officerName,
       shift_date: form.shiftDate,
       location: form.location || null,
@@ -302,7 +310,7 @@ function UploadBodyCamModal({ onClose, onCreated }) {
   )
 }
 
-function BodyCamerasTab() {
+function BodyCamerasTab({ scope }) {
   const [recordings, setRecordings] = useState([])
   const [showUpload, setShowUpload] = useState(false)
 
@@ -329,19 +337,20 @@ function BodyCamerasTab() {
         ))}
         {recordings.length === 0 && <p className="empty-row">No body camera footage logged yet.</p>}
       </div>
-      {showUpload && <UploadBodyCamModal onClose={() => setShowUpload(false)} onCreated={load} />}
+      {showUpload && <UploadBodyCamModal scope={scope} onClose={() => setShowUpload(false)} onCreated={load} />}
     </div>
   )
 }
 
-function RegisterDroneModal({ onClose, onCreated }) {
-  const [form, setForm] = useState({ name: '', serial: '', model: '', location: '' })
+function RegisterDroneModal({ onClose, onCreated, scope }) {
+  const [assignment, setAssignment] = useState({ department: '', division_id: '', command_id: '' })
+  const [form, setForm = useState({ name: '', serial: '', model: '', location: '' })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
 
   async function handleSubmit(e) {
     e.preventDefault()
     setStatus({ state: 'submitting', message: '' })
-    const { error } = await supabase.from('drone').insert(form)
+    const { error } = await supabase.from('drone').insert({ ...form, ...assignment })
     if (error) { setStatus({ state: 'error', message: error.message }); return }
     onCreated()
     onClose()
@@ -366,7 +375,7 @@ function RegisterDroneModal({ onClose, onCreated }) {
   )
 }
 
-function DronesTab() {
+function DronesTab({ scope }) {
   const [drones, setDrones] = useState([])
   const [missions, setMissions] = useState([])
   const [showRegister, setShowRegister] = useState(false)
@@ -420,12 +429,12 @@ function DronesTab() {
         ))}
         {missions.length === 0 && <p className="empty-row">No missions logged.</p>}
       </div>
-      {showRegister && <RegisterDroneModal onClose={() => setShowRegister(false)} onCreated={load} />}
+      {showRegister && <RegisterDroneModal scope={scope} onClose={() => setShowRegister(false)} onCreated={load} />}
     </div>
   )
 }
 
-export default function Surveillance() {
+export default function Surveillance({ scope }) {
   const [tab, setTab] = useState('Facial Recognition')
   return (
     <div className="inc-screen">
@@ -438,10 +447,10 @@ export default function Surveillance() {
         ))}
       </div>
       {tab === 'Facial Recognition' && <FacialRecognitionTab />}
-      {tab === 'ANPR Scanner' && <ANPRScannerTab />}
-      {tab === 'CCTV Network' && <CCTVNetworkTab />}
-      {tab === 'Body Cameras' && <BodyCamerasTab />}
-      {tab === 'Drones' && <DronesTab />}
+      {tab === 'ANPR Scanner' && <ANPRScannerTab scope={scope} />}
+      {tab === 'CCTV Network' && <CCTVNetworkTab scope={scope} />}
+      {tab === 'Body Cameras' && <BodyCamerasTab scope={scope} />}
+      {tab === 'Drones' && <DronesTab scope={scope} />}
     </div>
   )
 }
