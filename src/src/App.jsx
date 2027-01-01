@@ -113,6 +113,26 @@ function Dashboard({ session }) {
     return () => { active = false }
   }, [session.user.id])
 
+  const isOfficer = Boolean(scope && scope.role !== 'admin' && scope.access_scope === 'officer')
+  const effectiveView = isOfficer && !OFFICER_VIEWS.has(view) ? 'incidents' : view
+
+  // Tapping an alert (in the bell or an OS notification) opens the right screen.
+  function openFromAlert(link) {
+    if (!KNOWN_VIEWS.has(link)) return
+    if (isOfficer && !OFFICER_VIEWS.has(link)) return
+    setView(link)
+  }
+
+  // Register this hook before any conditional return so hook order stays stable.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined
+    const onMessage = (event) => {
+      if (event.data && event.data.type === 'navigate') openFromAlert(event.data.link)
+    }
+    navigator.serviceWorker.addEventListener('message', onMessage)
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
+  })
+
   // Fail closed until the signed-in user's database access scope is verified.
   if (scopeLoading) return <div className="boot">Verifying account permissions…</div>
   if (scopeError || !scope) {
@@ -126,25 +146,6 @@ function Dashboard({ session }) {
       </div>
     )
   }
-
-  const isOfficer = scope.role !== 'admin' && scope.access_scope === 'officer'
-  const effectiveView = isOfficer && !OFFICER_VIEWS.has(view) ? 'incidents' : view
-
-  // Tapping an alert (in the bell or an OS notification) opens the right screen.
-  function openFromAlert(link) {
-    if (!KNOWN_VIEWS.has(link)) return
-    if (isOfficer && !OFFICER_VIEWS.has(link)) return
-    setView(link)
-  }
-
-  useEffect(() => {
-    if (!('serviceWorker' in navigator)) return undefined
-    const onMessage = (event) => {
-      if (event.data && event.data.type === 'navigate') openFromAlert(event.data.link)
-    }
-    navigator.serviceWorker.addEventListener('message', onMessage)
-    return () => navigator.serviceWorker.removeEventListener('message', onMessage)
-  })
 
   return (
     <div className="shell">
