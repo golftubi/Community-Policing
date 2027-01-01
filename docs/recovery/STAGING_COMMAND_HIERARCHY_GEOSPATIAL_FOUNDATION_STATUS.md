@@ -133,6 +133,28 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - These policies are not being bulk-rewritten until each resource's owning department and the canonical department registry are reconciled. Existing role labels alone are not a safe substitute for the user's approved six-tier authority model.
 - `command` and `division` directory SELECT remain available to authenticated users by design; write access remains admin-only.
 
+#### 7. `20270101140000_staging_parade_department_authority`
+
+- Added Parade to the audited profile-access RPC's allowed department values.
+- Added `State Head - Parade`, `Division HOD - Parade` and `Command HOD - Parade` authority labels.
+- The RPC continues to require an administrator, a non-self target, a reason, valid geographic assignment and an audit event.
+
+#### 8. `20270101143000_staging_department_resource_scope_rls`
+
+- Added `private.can_access_scoped_department_resource()` for resources that already contain department, Division and Command ownership.
+- Full Overwatch access is geographic-scope limited and may span departments.
+- Department Overwatch access requires exact department match and geographic-scope match.
+- Read-only users cannot write; deletes remain administrator-only.
+- Applied the policy model to body-camera recordings, drone missions, informants, reward points, surveillance records, suspects and watchlists.
+- Camera, drone master records and plate scans remain pending because their schemas do not yet carry a department field. Vehicle remains pending its Command/Division migration.
+
+### Parade and department-resource verification
+
+- Rollback-only call through `public.update_profile_access()` successfully assigned the synthetic staging test identity to State-level Parade department access with `State Head - Parade`; the transaction rolled back.
+- Rollback-only authenticated-role test confirmed Parade access to its own department resource and child LCDA, while denying Intelligence department data, sibling LGA data and attempts to change a Parade record into Intelligence.
+- An initial test fixture was rejected by the existing Division-name CHECK constraint; the fixture was corrected to use the approved Ikeja Division value, and the complete test then passed.
+- All test data and profile changes rolled back.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -146,7 +168,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 ## Next sequence
 
 1. Complete the remaining database station-column dependency migration (including `vehicle.command_id`), then run the frontend build and staging UI acceptance for the Command-only refactor.
-2. Confirm the canonical department registry and resource-to-department ownership; then remediate the wider operational-resource RLS policies.
+2. Continue the resource RLS migration for camera, drone master records and plate scans once their department ownership is defined; then remediate vehicle after Command/Division ownership is added.
 3. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 4. Rework authorization helpers, profile assignment RPC and RLS to implement the six approved Overwatch/department combinations plus restricted field-officer access.
 5. Add positive and negative cross-division, cross-command and cross-department tests.
