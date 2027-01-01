@@ -162,7 +162,7 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - No verified boundary polygons imported.
 - No point-in-polygon routing enabled.
 - No Station table or legacy station columns dropped.
-- No staging application deployment or browser UI acceptance performed; source changes are committed but not yet built or deployed. The staging deployment lookup was unavailable during this run, so no build result is claimed.
+- A Git-connected preview deployment for `community-policing-staging` completed successfully (READY) from commit `034c0bbfd66b2c6d0f28946394e9e953718da4ef`; this is a preview build only, not a production deployment. Vite emitted a non-blocking large-chunk warning (main JS bundle ~656 kB). Browser-level workflow acceptance remains outstanding.
 - No production changes.
 
 ## Next sequence
