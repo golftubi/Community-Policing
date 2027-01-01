@@ -55,6 +55,42 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - Leaked-password protection remains disabled in staging and is still a security release blocker.
 - Existing RLS performance and unused-index findings remain for separate workload-informed review.
 
+## Command-only application and ledger remediation (2027-01-01)
+
+### Source changes committed to `qa/staging-recovery`
+
+- Replaced the Admin `Stations` tab with a `Commands` directory.
+- The Admin directory reads Command, type, parent LGA, Division, officer count and status.
+- Officer roster filters and displayed deployment location now use `command_name`.
+- Add/Deploy Officer UI no longer collects or writes the legacy station field.
+- Renamed the old `Station Officer` application role label to `Command Officer`.
+- Updated the navigation description and Surveillance example text to use Command terminology.
+- Reworked the Occurrence Book form and listing to use a required Command selection and `command_name`.
+
+### Staging migrations applied
+
+#### 3. `20270101120000_staging_occurrence_book_command_binding`
+
+- Added `occurrence_book.command_id` with an FK to `public.command`.
+- Added `occurrence_book.command_name` as a canonical snapshot populated by the insert trigger.
+- Added an index on `command_id`.
+- New ledger inserts must include a valid Command.
+- Retained legacy `station_id` and `station_name` columns; no legacy data was deleted.
+- Updated the hash-chain insert trigger to include Command ID and name in each new entry hash.
+
+#### 4. `20270101121500_staging_occurrence_book_command_hash_verifier`
+
+- Updated `verify_occurrence_book_chain()` to calculate the new Command-aware hash format.
+
+### Verification
+
+- Rollback-only synthetic test inserted a temporary Division, LGA Command and Occurrence Book entry.
+- The trigger populated the canonical Command name and generated the expected Command-aware hash.
+- The integrity verifier accepted the test chain.
+- Transaction rolled back. Current counts remain 0 Divisions, 0 Commands, 0 Occurrence Book entries and 0 legacy Station rows.
+- No staging app deployment was initiated.
+- Production was not accessed or changed.
+
 ## Not yet done
 
 - No Division or Command directory rows seeded.
@@ -62,12 +98,12 @@ Command is the sole operational geographic entity below Division. LGA and LCDA a
 - No verified boundary polygons imported.
 - No point-in-polygon routing enabled.
 - No Station table or legacy station columns dropped.
-- No application deployment or frontend migration performed.
+- No staging application deployment or browser UI acceptance performed; source changes are committed but not yet built or deployed.
 - No production changes.
 
 ## Next sequence
 
-1. Refactor application UI and data access to remove Station as an operational entity and replace it with Command selection/ownership.
+1. Complete a source-wide Station-reference audit, run the frontend build, and perform staging UI acceptance for the Command-only refactor.
 2. Add the canonical department registry after the organisational department list is confirmed.
 3. Seed the five Divisions and reconciled 20 LGA / 37 LCDA Commands with stable codes and parent relationships.
 4. Rework authorization helpers, profile assignment RPC and RLS to implement the six approved Overwatch/department combinations plus restricted field-officer access.
