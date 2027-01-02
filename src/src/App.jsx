@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabaseClient'
 import Overwatch from './Overwatch'
 import Incidents from './Incidents'
+import CitizenReports from './CitizenReports'
 import CaseFiles from './CaseFiles'
 import Admin from './Admin'
 import Dispatch from './Dispatch'
@@ -79,8 +80,8 @@ const VIEW_TITLES = {
   reports: { title: 'Reports', sub: 'Daily, weekly and monthly summaries.' },
 }
 
-const PAGES_WITH_OWN_HEADER = new Set(['overwatch', 'incidents', 'casefiles', 'admin', 'intelligence', 'surveillance', 'crimeanalysis', 'reports'])
-const KNOWN_VIEWS = new Set(['overwatch', 'incidents', 'dispatch', 'casefiles', 'intelligence', 'surveillance', 'crimeanalysis', 'reports', 'divisions', 'commands', 'officers', 'ob', 'admin'])
+const PAGES_WITH_OWN_HEADER = new Set(['overwatch', 'incidents', 'casefiles', 'admin', 'intelligence', 'surveillance', 'crimeanalysis', 'reports', 'citizenreports'])
+const KNOWN_VIEWS = new Set(['overwatch', 'incidents', 'dispatch', 'casefiles', 'intelligence', 'surveillance', 'crimeanalysis', 'reports', 'divisions', 'commands', 'officers', 'ob', 'admin', 'citizenreports'])
 const OFFICER_VIEWS = new Set(['incidents', 'casefiles'])
 
 function Dashboard({ session }) {
@@ -99,7 +100,7 @@ function Dashboard({ session }) {
 
   useEffect(() => {
     let active = true
-    supabase.from('profiles').select('role, access_scope, department, org_level, division_id, command_id, police_role, read_only').eq('id', session.user.id).single()
+    supabase.from('profiles').select('role, access_scope, department, org_level, division_id, command_id, police_role, read_only, authority_level').eq('id', session.user.id).single()
       .then(({ data, error }) => {
         if (!active) return
         if (error || !data) {
@@ -114,13 +115,15 @@ function Dashboard({ session }) {
   }, [session.user.id])
 
   const isAdmin = scope?.role === 'admin'
+  const canReviewCitizen = isAdmin || scope?.authority_level === 'state_overwatch'
   const isOfficer = Boolean(scope && !isAdmin && scope.access_scope === 'officer')
-  const requestedView = view === 'admin' && !isAdmin ? (isOfficer ? 'incidents' : 'overwatch') : view
+  const requestedView = view === 'admin' && !isAdmin ? (isOfficer ? 'incidents' : 'overwatch') : view === 'citizenreports' && !canReviewCitizen ? 'overwatch' : view
   const effectiveView = isOfficer && !OFFICER_VIEWS.has(requestedView) ? 'incidents' : requestedView
 
   // Tapping an alert (in the bell or an OS notification) opens the right screen.
   function openFromAlert(link) {
     if (!KNOWN_VIEWS.has(link)) return
+    if (link === 'citizenreports' && !canReviewCitizen) return
     if (isOfficer && !OFFICER_VIEWS.has(link)) return
     setView(link)
   }
@@ -161,6 +164,7 @@ function Dashboard({ session }) {
             <span className={`rail-item ${effectiveView === 'overwatch' ? 'active' : ''}`} onClick={() => setView('overwatch')}>Overwatch</span>
           )}
           <span className={`rail-item ${effectiveView === 'incidents' ? 'active' : ''}`} onClick={() => setView('incidents')}>Incidents</span>
+          {canReviewCitizen && <span className={`rail-item ${effectiveView === 'citizenreports' ? 'active' : ''}`} onClick={() => setView('citizenreports')}>Citizen Reports</span>}
           {!isOfficer && (
             <span className={`rail-item ${effectiveView === 'dispatch' ? 'active' : ''}`} onClick={() => setView('dispatch')}>Operations</span>
           )}
@@ -197,6 +201,7 @@ function Dashboard({ session }) {
 
         {effectiveView === 'overwatch' && <Overwatch onNavigate={setView} />}
         {effectiveView === 'incidents' && <Incidents scope={scope} />}
+        {effectiveView === 'citizenreports' && canReviewCitizen && <CitizenReports />}
         {effectiveView === 'dispatch' && <Dispatch scope={scope} />}
         {effectiveView === 'casefiles' && <CaseFiles scope={scope} />}
         {effectiveView === 'divisions' && <Divisions />}
