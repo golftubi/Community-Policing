@@ -79,10 +79,14 @@ function GpsBanner({ gps }) {
 }
 
 function RouteBadge({ incident }) {
-  if (incident.routing_method === 'gps' && incident.routing_confirmed) return <span className="badge route-ok">📍 GPS + address confirmed</span>
-  if (incident.routing_method === 'gps') return <span className="badge route-warn">📍 GPS · address unconfirmed</span>
-  if (incident.routing_method === 'address') return <span className="badge route-warn">🏷 Address only</span>
-  if (incident.routing_method === 'none') return <span className="badge route-bad">Unrouted</span>
+  if (incident.routing_method === 'gps_reviewed' && incident.routing_confirmed) return <span className="badge route-ok">📍 GPS boundary reviewed</span>
+  if (incident.routing_method === 'gps_manual_review' && incident.routing_confirmed) return <span className="badge route-ok">📍 GPS retained · manual Command confirmation</span>
+  if (incident.routing_method === 'gps_polygon_candidate') return <span className="badge route-warn">📍 GPS polygon candidate · awaiting review</span>
+  if (incident.routing_method === 'gps_pending_review') return <span className="badge route-warn">📍 GPS captured · no validated boundary match</span>
+  if (incident.routing_method === 'gps_low_accuracy') return <span className="badge route-warn">📍 GPS accuracy too low · review required</span>
+  if (incident.routing_method === 'address_candidate') return <span className="badge route-warn">🏷 Address suggestion only · not assigned</span>
+  if (incident.routing_method === 'manual_review' && incident.routing_confirmed) return <span className="badge route-ok">Manual Command confirmation</span>
+  if (incident.routing_method === 'none') return <span className="badge route-bad">Unrouted · State Overwatch review</span>
   return null
 }
 
@@ -258,7 +262,7 @@ export default function Incidents({ scope }) {
   async function load() {
     const { data, error } = await supabase
       .from('incident')
-      .select('id, title, type, priority, status, department, location, lga, latitude, longitude, created_at, case_ref, gps_captured, routing_method, routing_confirmed, routing_note')
+      .select('id, title, type, priority, status, department, location, lga, latitude, longitude, created_at, case_ref, gps_captured, routing_method, routing_confirmed, routing_note, address_command_id, gps_candidate_command_id, gps_candidate_division_id')
       .order('created_at', { ascending: false })
     if (error) {
       setLoadError(error.message)
@@ -290,7 +294,7 @@ export default function Incidents({ scope }) {
         onCancel={() => setShowReport(false)}
         onCreated={() => {
           setShowReport(false)
-          setNotice('Report filed. Alerts are routed to State Overwatch and the responsible Division and Command (GPS first, confirmed by the written address).')
+          setNotice('Report saved. GPS and written-address evidence are retained; no Command is auto-assigned until a validated boundary or authorised reviewer confirms the destination.')
           load()
         }}
       />
