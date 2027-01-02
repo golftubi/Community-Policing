@@ -564,6 +564,7 @@ function RolesPermissionsTab() {
 
 function CommandsTab() {
   const [commands, setCommands] = useState([])
+  const [search, setSearch] = useState('')
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
@@ -573,28 +574,108 @@ function CommandsTab() {
       .then(({ data, error }) => { if (error) setLoadError(error.message); else setCommands(data || []) })
   }, [])
 
-  const commandNames = useMemo(() => new Map(commands.map((c) => [c.id, c.name])), [commands])
+  const visibleCommands = useMemo(() => {
+    const term = search.trim().toLowerCase()
+    if (!term) return commands
+    const matches = new Set(commands.filter((c) =>
+      [c.name, c.code, c.type, c.division_name].some((v) => String(v || '').toLowerCase().includes(term))
+    ).map((c) => c.id))
+    commands.forEach((c) => {
+      if (c.parent_command_id && matches.has(c.id)) matches.add(c.parent_command_id)
+      if (c.parent_command_id && matches.has(c.parent_command_id)) matches.add(c.id)
+    })
+    return commands.filter((c) => matches.has(c.id))
+  }, [commands, search])
+
+  const divisions = useMemo(() => {
+    const grouped = new Map()
+    visibleCommands.forEach((command) => {
+      const key = command.division_name || 'Division not assigned'
+      if (!grouped.has(key)) grouped.set(key, [])
+      grouped.get(key).push(command)
+    })
+    return Array.from(grouped.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([name, rows]) => {
+      const byId = new Map(rows.map((row) => [row.id, row]))
+      const lgas = rows.filter((row) => !row.parent_command_id)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map((lga) => ({
+          ...lga,
+          children: rows.filter((row) => row.parent_command_id === lga.id).sort((a, b) => a.name.localeCompare(b.name)),
+        }))
+      const unlinked = rows.filter((row) => row.parent_command_id && !byId.has(row.parent_command_id))
+      return { name, rows, lgas, unlinked }
+    })
+  }, [visibleCommands])
+
   if (loadError) return <p className="load-error">Could not load Commands: {loadError}</p>
 
+  const totalLgas = commands.filter((c) => !c.parent_command_id).length
+  const totalLcdas = commands.filter((c) => !!c.parent_command_id).length
+
   return (
-    <section className="table-wrap">
-      <table>
-        <thead><tr><th>Command</th><th>Code</th><th>Type</th><th>Parent LGA</th><th>Division</th><th>Officers</th><th>Status</th></tr></thead>
-        <tbody>
-          {commands.map((c) => (
-            <tr key={c.id}>
-              <td>{c.name}</td>
-              <td className="mono">{c.code || '—'}</td>
-              <td className="topbar-sub">{c.type || '—'}</td>
-              <td className="topbar-sub">{c.parent_command_id ? commandNames.get(c.parent_command_id) || 'Parent not loaded' : '—'}</td>
-              <td className="topbar-sub">{c.division_name}</td>
-              <td className="mono">{c.officer_count ?? 0}</td>
-              <td><span className={`badge ${c.status === 'Active' ? 'badge-active' : 'badge-inactive'}`}>{c.status || '—'}</span></td>
-            </tr>
-          ))}
-          {commands.length === 0 && <tr><td colSpan={7} className="empty-row">No Commands recorded yet.</td></tr>}
-        </tbody>
-      </table>
+    <section className="command-directory">
+      <div className="command-directory-summary">
+        <div><strong>{commands.length}</strong><span>Commands</span></div>
+        <div><strong>{totalLgas}</strong><span>LGA Commands</span></div>
+        <div><strong>{totalLcdas}</strong><span>LCDA Commands</span></div>
+        <div><strong>{divisions.length}</strong><span>Divisions shown</span></div>
+      </div>
+      <input
+        className="sheet-search command-search"
+        placeholder="Search Command, LGA or Division…"
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        aria-label="Search Commands"
+      />
+      {divisions.map((division) => {
+        const divisionLgas = division.lgas.length
+        const divisionLcdas = division.rows.filter((c) => !!c.parent_command_id).length
+        return (
+          <section className="command-division" key={division.name}>
+            <header className="command-division-head">
+              <h3>{division.name} Division</h3>
+              <div className="command-division-counts">
+                <span>{divisionLgas} LGAs</span><span>{divisionLcdas} LCDAs</span>
+              </div>
+            </header>
+            <div className="command-lga-list">
+              {division.lgas.map((lga) => (
+                <article className="command-lga-card" key={lga.id}>
+                  <div className="command-lga-head">
+                    <div className="command-name-wrap">
+                      <strong>{lga.name}</strong>
+                      <span className="command-type-label">Local Government Area</span>
+                    </div>
+                    <span className="command-officer-count">{lga.officer_count ?? 0} officers</span>
+                  </div>
+                  {lga.children.length > 0 ? (
+                    <div className="command-lcda-list">
+                      {lga.children.map((lcda) => (
+                        <div className="command-lcda-row" key={lcda.id}>
+                          <span className="command-lcda-marker" aria-hidden="true">↳</span>
+                          <div className="command-name-wrap">
+                            <strong>{lcda.name}</strong>
+                            <span className="command-type-label">LCDA</span>
+                          </div>
+                          <span className="command-officer-count">{lcda.officer_count ?? 0} officers</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : <p className="command-no-child">No LCDA Commands linked</p>}
+                </article>
+              ))}
+              {division.unlinked.map((command) => (
+                <article className="command-lga-card command-unlinked" key={command.id}>
+                  <strong>{command.name}</strong><span className="command-type-label">Parent LGA not loaded</span>
+                </article>
+              ))}
+              {division.lgas.length === 0 && <p className="empty-row">No matching LGA Commands.</p>}
+            </div>
+          </section>
+        )
+      })}
+      {commands.length === 0 && <p className="empty-row">No Commands are registered.</p>}
+      {commands.length > 0 && visibleCommands.length === 0 && <p className="empty-row">No Commands match this search.</p>}
     </section>
   )
 }
