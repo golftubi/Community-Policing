@@ -55,7 +55,7 @@ function DeptBar({ label, value, max }) {
 export default function Overwatch({ onNavigate }) {
   const [stats, setStats] = useState({ active: 0, critical: 0, cases: 0, officers: 0, totalIncidents: 0, dailyIncidents: 0, dailyCritical: 0 })
   const [recent, setRecent] = useState([])
-  const [byDept, setByDept] = useState({ Admin: 0, Operations: 0, Intelligence: 0 })
+  const [byDept, setByDept] = useState({ Admin: 0, Operations: 0, Intelligence: 0, Provost: 0, Parade: 0 })
   const [heatPoints, setHeatPoints] = useState([])
   const [scope, setScope] = useState(null)
   const [lagosDay, setLagosDay] = useState(() => getLagosDayWindow())
@@ -117,7 +117,7 @@ export default function Overwatch({ onNavigate }) {
         dailyCritical: dailyCriticalRes.count || 0,
       })
       setRecent(recentRes.data || [])
-      const counts = { Admin: 0, Operations: 0, Intelligence: 0 }
+      const counts = { Admin: 0, Operations: 0, Intelligence: 0, Provost: 0, Parade: 0 }
       ;(incByDeptRes.data || []).forEach((r) => { if (counts[r.department] !== undefined) counts[r.department] += 1 })
       setByDept(counts)
       setHeatPoints(heatRes.data || [])
@@ -177,6 +177,8 @@ export default function Overwatch({ onNavigate }) {
         <DeptBar label="Admin" value={byDept.Admin} max={maxDept} />
         <DeptBar label="Operations" value={byDept.Operations} max={maxDept} />
         <DeptBar label="Intelligence" value={byDept.Intelligence} max={maxDept} />
+        <DeptBar label="Provost" value={byDept.Provost} max={maxDept} />
+        <DeptBar label="Parade" value={byDept.Parade} max={maxDept} />
       </div>
 
       <div className="ow-card">
