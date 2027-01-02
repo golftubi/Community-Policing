@@ -73,9 +73,13 @@ export default function Overwatch({ onNavigate }) {
   const heading = (() => {
     if (!scope) return 'Operations Dashboard'
     if (scope.role === 'admin' || scope.authority_level === 'super_admin') return 'Super Admin — Platform Control'
-    if (scope.authority_level === 'state_overwatch' || scope.org_level === 'State') return 'State Overwatch'
-    if (scope.org_level === 'Division') return `${scope.division_name || 'Division'} Overwatch`
-    if (scope.org_level === 'Command') return `${scope.command_name || 'Command'} Overwatch`
+    if (scope.authority_level === 'state_overwatch') return 'State Overwatch'
+    if (scope.authority_level === 'state_department') return `State Department — ${scope.department || 'Department'}`
+    if (scope.authority_level === 'divisional_overwatch') return `${scope.division_name || 'Division'} Overwatch`
+    if (scope.authority_level === 'divisional_department') return `${scope.division_name || 'Division'} — ${scope.department || 'Department'} Department`
+    if (scope.authority_level === 'command_overwatch') return `${scope.command_name || 'Command'} Overwatch`
+    if (scope.authority_level === 'command_department') return `${scope.command_name || 'Command'} — ${scope.department || 'Department'} Department`
+    if (scope.authority_level === 'field_officer') return `${scope.command_name || 'Command'} — Field Officer`
     return 'Operations Dashboard'
   })()
 
