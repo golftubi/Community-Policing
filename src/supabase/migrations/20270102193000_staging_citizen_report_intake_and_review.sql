@@ -28,6 +28,8 @@ create table if not exists private.citizen_report_intake (
     check (review_status in ('pending','confirmed','rejected')),
   review_required boolean not null default true,
   review_note text,
+  confirmed_command_id uuid references public.command(id) on delete restrict,
+  confirmed_division_id uuid references public.division(id) on delete restrict,
   reviewed_by uuid references auth.users(id) on delete restrict,
   reviewed_at timestamptz,
   incident_id uuid references public.incident(id) on delete restrict,
@@ -124,7 +126,6 @@ declare
   v_dataset_version text;
   v_text text;
   v_intake_id uuid;
-  v_title text;
 begin
   if p_idempotency_key is null then
     raise exception using errcode = '22023', message = 'Submission reference is required';
@@ -246,8 +247,7 @@ begin
     end if;
   end if;
 
-  v_reference := 'CP-' || upper(substr(encode(gen_random_bytes(6),'hex'),1,10));
-  v_title := 'Citizen report — ' || p_category;
+  v_reference := 'CP-' || upper(substr(encode(extensions.gen_random_bytes(6),'hex'),1,10));
 
   insert into private.citizen_report_intake (
     idempotency_key,reference_code,reporter_phone,reporter_display_name,anonymous,
@@ -389,6 +389,10 @@ begin
   where c.id=p_command_id;
   if not found then
     raise exception using errcode='22023',message='Select a valid Command';
+  end if;
+  if (v_intake.candidate_command_id is null or p_command_id <> v_intake.candidate_command_id)
+     and nullif(btrim(p_review_note),'') is null then
+    raise exception using errcode='22023',message='A review note is required when overriding or manually assigning the GPS/address candidate';
   end if;
 
   insert into public.incident(
