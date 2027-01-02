@@ -1494,3 +1494,22 @@ tr:last-child td {
   .command-lcda-list { padding-left: 12px; }
   .command-officer-count { font-size: 10px; }
 }
+
+
+/* ---------- Division selector and unified Command register ---------- */
+.command-directory-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.command-division-selector { display: flex; flex-direction: column; gap: 7px; color: var(--paper-dim); font-size: 12px; font-weight: 600; }
+.command-division-selector select { width: 100%; max-width: 100%; min-height: 44px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--hairline); color: var(--paper); font: inherit; }
+.command-unified-list { display: flex; flex-direction: column; padding: 8px 14px; }
+.command-unified-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; padding: 12px 4px; border-bottom: 1px solid var(--hairline); }
+.command-unified-row:last-child { border-bottom: 0; }
+.command-unified-row .command-name-wrap { min-width: 0; }
+.command-unified-row .command-type-label { line-height: 1.5; }
+@media (max-width: 760px) {
+  .command-directory-summary { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .command-directory-summary > div { padding: 11px 9px; }
+  .command-directory-summary > div:nth-child(2) { border-right: 1px solid var(--hairline); }
+  .command-directory-summary > div:nth-child(3) { border-right: 0; }
+  .command-unified-list { padding: 4px 10px; }
+  .command-unified-row { align-items: flex-start; padding: 12px 2px; }
+}
