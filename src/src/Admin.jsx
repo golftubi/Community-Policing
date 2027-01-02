@@ -564,118 +564,112 @@ function RolesPermissionsTab() {
 
 function CommandsTab() {
   const [commands, setCommands] = useState([])
+  const [divisions, setDivisions] = useState([])
+  const [selectedDivision, setSelectedDivision] = useState('')
   const [search, setSearch] = useState('')
   const [loadError, setLoadError] = useState('')
 
   useEffect(() => {
-    supabase.from('command')
-      .select('id, name, code, type, division_name, parent_command_id, officer_count, status')
-      .order('division_name').order('name')
-      .then(({ data, error }) => { if (error) setLoadError(error.message); else setCommands(data || []) })
+    let active = true
+    Promise.all([
+      supabase.from('division').select('id, name').order('name'),
+      supabase.from('command')
+        .select('id, name, code, type, division_id, division_name, parent_command_id, officer_count, status')
+        .order('name'),
+    ]).then(([divisionResult, commandResult]) => {
+      if (!active) return
+      if (divisionResult.error) { setLoadError(divisionResult.error.message); return }
+      if (commandResult.error) { setLoadError(commandResult.error.message); return }
+      const divisionRows = divisionResult.data || []
+      setDivisions(divisionRows)
+      setCommands(commandResult.data || [])
+      setSelectedDivision((current) => current || divisionRows[0]?.id || '')
+    })
+    return () => { active = false }
   }, [])
 
-  const visibleCommands = useMemo(() => {
+  const selectedCommands = useMemo(() => {
     const term = search.trim().toLowerCase()
-    if (!term) return commands
-    const matches = new Set(commands.filter((c) =>
-      [c.name, c.code, c.type, c.division_name].some((v) => String(v || '').toLowerCase().includes(term))
-    ).map((c) => c.id))
-    commands.forEach((c) => {
-      if (c.parent_command_id && matches.has(c.id)) matches.add(c.parent_command_id)
-      if (c.parent_command_id && matches.has(c.parent_command_id)) matches.add(c.id)
-    })
-    return commands.filter((c) => matches.has(c.id))
-  }, [commands, search])
+    const divisionCommands = commands.filter((command) => command.division_id === selectedDivision)
+    const byId = new Map(commands.map((command) => [command.id, command]))
+    return divisionCommands
+      .map((command) => ({
+        ...command,
+        parentName: command.parent_command_id ? byId.get(command.parent_command_id)?.name || 'Parent LGA unavailable' : '',
+      }))
+      .filter((command) => !term || [
+        command.name, command.code, command.type, command.parentName,
+      ].some((value) => String(value || '').toLowerCase().includes(term)))
+      .sort((a, b) => {
+        const aIsLga = !a.parent_command_id
+        const bIsLga = !b.parent_command_id
+        if (aIsLga !== bIsLga) return aIsLga ? -1 : 1
+        if (a.parentName !== b.parentName) return a.parentName.localeCompare(b.parentName)
+        return a.name.localeCompare(b.name)
+      })
+  }, [commands, selectedDivision, search])
 
-  const divisions = useMemo(() => {
-    const grouped = new Map()
-    visibleCommands.forEach((command) => {
-      const key = command.division_name || 'Division not assigned'
-      if (!grouped.has(key)) grouped.set(key, [])
-      grouped.get(key).push(command)
-    })
-    return Array.from(grouped.entries()).sort(([a], [b]) => a.localeCompare(b)).map(([name, rows]) => {
-      const byId = new Map(rows.map((row) => [row.id, row]))
-      const lgas = rows.filter((row) => !row.parent_command_id)
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map((lga) => ({
-          ...lga,
-          children: rows.filter((row) => row.parent_command_id === lga.id).sort((a, b) => a.name.localeCompare(b.name)),
-        }))
-      const unlinked = rows.filter((row) => row.parent_command_id && !byId.has(row.parent_command_id))
-      return { name, rows, lgas, unlinked }
-    })
-  }, [visibleCommands])
+  const selectedDivisionName = divisions.find((division) => division.id === selectedDivision)?.name || ''
+  const totalLgas = selectedCommands.filter((command) => command.type === 'Local Government').length
+  const totalLcdas = selectedCommands.filter((command) => command.type === 'Local Council Development Area').length
 
   if (loadError) return <p className="load-error">Could not load Commands: {loadError}</p>
-
-  const totalLgas = commands.filter((c) => !c.parent_command_id).length
-  const totalLcdas = commands.filter((c) => !!c.parent_command_id).length
 
   return (
     <section className="command-directory">
       <div className="command-directory-summary">
-        <div><strong>{commands.length}</strong><span>Commands</span></div>
+        <div><strong>{selectedCommands.length}</strong><span>Commands shown</span></div>
         <div><strong>{totalLgas}</strong><span>LGA Commands</span></div>
         <div><strong>{totalLcdas}</strong><span>LCDA Commands</span></div>
-        <div><strong>{divisions.length}</strong><span>Divisions shown</span></div>
       </div>
+      <label className="command-division-selector">
+        <span>Division</span>
+        <select
+          className="filter-select"
+          value={selectedDivision}
+          onChange={(event) => setSelectedDivision(event.target.value)}
+          aria-label="Select Division"
+        >
+          {divisions.map((division) => (
+            <option key={division.id} value={division.id}>{division.name} Division</option>
+          ))}
+        </select>
+      </label>
       <input
         className="sheet-search command-search"
-        placeholder="Search Command, LGA or Division…"
+        placeholder="Search Command, LGA or LCDA…"
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(event) => setSearch(event.target.value)}
         aria-label="Search Commands"
       />
-      {divisions.map((division) => {
-        const divisionLgas = division.lgas.length
-        const divisionLcdas = division.rows.filter((c) => !!c.parent_command_id).length
-        return (
-          <section className="command-division" key={division.name}>
-            <header className="command-division-head">
-              <h3>{division.name} Division</h3>
-              <div className="command-division-counts">
-                <span>{divisionLgas} LGAs</span><span>{divisionLcdas} LCDAs</span>
-              </div>
-            </header>
-            <div className="command-lga-list">
-              {division.lgas.map((lga) => (
-                <article className="command-lga-card" key={lga.id}>
-                  <div className="command-lga-head">
-                    <div className="command-name-wrap">
-                      <strong>{lga.name}</strong>
-                      <span className="command-type-label">Local Government Area</span>
-                    </div>
-                    <span className="command-officer-count">{lga.officer_count ?? 0} officers</span>
-                  </div>
-                  {lga.children.length > 0 ? (
-                    <div className="command-lcda-list">
-                      {lga.children.map((lcda) => (
-                        <div className="command-lcda-row" key={lcda.id}>
-                          <span className="command-lcda-marker" aria-hidden="true">↳</span>
-                          <div className="command-name-wrap">
-                            <strong>{lcda.name}</strong>
-                            <span className="command-type-label">LCDA</span>
-                          </div>
-                          <span className="command-officer-count">{lcda.officer_count ?? 0} officers</span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : <p className="command-no-child">No LCDA Commands linked</p>}
-                </article>
-              ))}
-              {division.unlinked.map((command) => (
-                <article className="command-lga-card command-unlinked" key={command.id}>
-                  <strong>{command.name}</strong><span className="command-type-label">Parent LGA not loaded</span>
-                </article>
-              ))}
-              {division.lgas.length === 0 && <p className="empty-row">No matching LGA Commands.</p>}
+      {selectedDivision && (
+        <section className="command-division">
+          <header className="command-division-head">
+            <h3>{selectedDivisionName} Division</h3>
+            <div className="command-division-counts">
+              <span>{totalLgas} LGAs</span><span>{totalLcdas} LCDAs</span>
             </div>
-          </section>
-        )
-      })}
-      {commands.length === 0 && <p className="empty-row">No Commands are registered.</p>}
-      {commands.length > 0 && visibleCommands.length === 0 && <p className="empty-row">No Commands match this search.</p>}
+          </header>
+          <div className="command-unified-list">
+            {selectedCommands.map((command) => (
+              <article className="command-unified-row" key={command.id}>
+                <div className="command-name-wrap">
+                  <strong>{command.name}</strong>
+                  <span className="command-type-label">
+                    {command.type === 'Local Government' ? 'LGA Command' : 'LCDA Command'}
+                    {command.parentName ? ` · Parent: ${command.parentName}` : ''}
+                  </span>
+                </div>
+                <span className="command-officer-count">{command.officer_count ?? 0} officers</span>
+              </article>
+            ))}
+            {selectedCommands.length === 0 && (
+              <p className="empty-row">No Commands match this Division and search.</p>
+            )}
+          </div>
+        </section>
+      )}
+      {!selectedDivision && <p className="empty-row">No Divisions are registered.</p>}
     </section>
   )
 }
