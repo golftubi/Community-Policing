@@ -27,15 +27,42 @@ const POLICE_ROLES = [
   'Super Admin', 'Admin', 'Operations', 'Intelligence', 'Provost', 'Parade', 'Patrol Officer', 'Command Officer', 'Read-only Auditor',
 ]
 
-const PERMISSION_MATRIX = [
-  { feature: 'Incident Management', superAdmin: true, admin: true, operations: true },
-  { feature: 'Operations / Dispatch', superAdmin: true, admin: true, operations: true },
-  { feature: 'Intelligence Files', superAdmin: true, admin: true, operations: false },
-  { feature: 'Case Files', superAdmin: true, admin: true, operations: true },
-  { feature: 'Officer Roster', superAdmin: true, admin: true, operations: true },
-  { feature: 'Administration', superAdmin: true, admin: true, operations: false },
-  { feature: 'Audit Logs', superAdmin: true, admin: true, operations: false },
+const AUTHORITY_ROWS = [
+  { authority: 'Super Admin', geographic: 'Platform-wide', departments: 'All', platform: 'Yes — owner controls' },
+  { authority: 'State Overwatch', geographic: 'All Lagos State', departments: 'All five departments', platform: 'No' },
+  { authority: 'State Department', geographic: 'All Lagos State', departments: 'Assigned department only', platform: 'No' },
+  { authority: 'Divisional Overwatch', geographic: 'One assigned Division and its Commands', departments: 'All five departments', platform: 'No' },
+  { authority: 'Divisional Department', geographic: 'One assigned Division and its Commands', departments: 'Assigned department only', platform: 'No' },
+  { authority: 'Command Overwatch', geographic: 'One assigned LGA/LCDA Command (LGA includes child LCDAs)', departments: 'All five departments', platform: 'No' },
+  { authority: 'Command Department', geographic: 'One assigned Command', departments: 'Assigned department only', platform: 'No' },
+  { authority: 'Field Officer', geographic: 'Own assigned Command', departments: 'Own department; approved field workflows only', platform: 'No' },
 ]
+
+function authorityLabel(level) {
+  const labels = {
+    super_admin: 'Super Admin — platform owner',
+    state_overwatch: 'State Overwatch',
+    state_department: 'State Department',
+    divisional_overwatch: 'Divisional Overwatch',
+    divisional_department: 'Divisional Department',
+    command_overwatch: 'Command Overwatch',
+    command_department: 'Command Department',
+    field_officer: 'Field Officer — restricted',
+  }
+  return labels[level] || 'Not assigned — access configuration incomplete'
+}
+
+function deriveAuthorityLabel(role, accessScope, orgLevel) {
+  if (role === 'admin') return authorityLabel('super_admin')
+  if (accessScope === 'officer') return authorityLabel('field_officer')
+  if (orgLevel === 'State' && accessScope === 'full') return authorityLabel('state_overwatch')
+  if (orgLevel === 'State' && accessScope === 'department') return authorityLabel('state_department')
+  if (orgLevel === 'Division' && accessScope === 'full') return authorityLabel('divisional_overwatch')
+  if (orgLevel === 'Division' && accessScope === 'department') return authorityLabel('divisional_department')
+  if (orgLevel === 'Command' && accessScope === 'full') return authorityLabel('command_overwatch')
+  if (orgLevel === 'Command' && accessScope === 'department') return authorityLabel('command_department')
+  return authorityLabel(null)
+}
 
 function Shield({ on }) {
   return on ? <span className="perm-shield perm-shield-on">🛡✓</span> : <span className="perm-shield perm-shield-off">—</span>
@@ -360,6 +387,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
     Division: 'Divisional Head of Department',
     Command: 'Command Head of Department',
   }[form.orgLevel]
+  const currentAuthority = deriveAuthorityLabel(form.role, form.accessScope, form.orgLevel)
 
   return (
     <div className="sheet-overlay" onClick={onClose}>
@@ -370,11 +398,15 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
         </div>
         <form onSubmit={handleSubmit} className="sheet-form">
           <label>
-            Role
+            Platform access role
             <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value, policeRole: e.target.value === 'admin' ? 'Super Admin' : (['Super Admin', 'Admin'].includes(f.policeRole) ? 'Operations' : f.policeRole) }))}>
               <option value="user">user</option>
               <option value="admin">admin — Command Center (unrestricted: all divisions, all departments)</option>
             </select>
+          </label>
+          <label>
+            Authority classification
+            <input value={currentAuthority} readOnly aria-readonly="true" />
           </label>
           {form.role !== 'admin' && (
             <>
@@ -461,7 +493,7 @@ function UsersTab({ myScope }) {
 
   async function load() {
     const { data, error } = await supabase.from('profiles')
-      .select('id, email, full_name, role, police_role, department, org_level, division_id, division_name, command_id, command_name, access_scope, read_only')
+      .select('id, email, full_name, role, police_role, authority_level, department, org_level, division_id, division_name, command_id, command_name, access_scope, read_only')
       .order('email')
     if (error) setLoadError(error.message); else setUsers(data || [])
   }
@@ -473,12 +505,13 @@ function UsersTab({ myScope }) {
   return (
     <section className="table-wrap">
       <table>
-        <thead><tr><th>Email</th><th>Role</th><th>Police Role</th><th>Access</th><th>Posted at</th><th>Unit</th>{canManage && <th></th>}</tr></thead>
+        <thead><tr><th>Email</th><th>Platform Role</th><th>Authority Tier</th><th>Police Role</th><th>Access</th><th>Posted at</th><th>Unit</th>{canManage && <th></th>}</tr></thead>
         <tbody>
           {users.map((u) => (
             <tr key={u.id}>
               <td>{u.email}</td>
               <td><span className={`badge ${u.role === 'admin' ? 'badge-active' : 'badge-inactive'}`}>{u.role}</span></td>
+              <td className="topbar-sub">{authorityLabel(u.authority_level)}</td>
               <td className="topbar-sub">
                 {u.police_role || '—'}
                 {u.read_only && <span className="badge badge-inactive" style={{ marginLeft: 6 }}>Read-only</span>}
@@ -504,22 +537,16 @@ function UsersTab({ myScope }) {
 function RolesPermissionsTab() {
   return (
     <section className="table-wrap perm-table-wrap">
+      <h3>Authority hierarchy and scope</h3>
+      <p className="topbar-sub">Super Admin is a separate platform-owner control role. The six Overwatch tiers are derived from organisational level and access tier; field officers remain restricted operational users.</p>
       <table>
         <thead>
-          <tr>
-            <th>Feature</th>
-            <th>Super Admin</th>
-            <th>Admin</th>
-            <th>Operations</th>
-          </tr>
+          <tr><th>Authority</th><th>Geographic scope</th><th>Department coverage</th><th>Platform administration</th></tr>
         </thead>
         <tbody>
-          {PERMISSION_MATRIX.map((row) => (
-            <tr key={row.feature}>
-              <td>{row.feature}</td>
-              <td><Shield on={row.superAdmin} /></td>
-              <td><Shield on={row.admin} /></td>
-              <td><Shield on={row.operations} /></td>
+          {AUTHORITY_ROWS.map((row) => (
+            <tr key={row.authority}>
+              <td>{row.authority}</td><td>{row.geographic}</td><td>{row.departments}</td><td>{row.platform}</td>
             </tr>
           ))}
         </tbody>
