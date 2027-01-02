@@ -400,7 +400,7 @@ begin
     title,type,priority,description,location,latitude,longitude,lga,state,
     incident_date,status,department,source,anonymous,division_id,command_id,
     created_by,gps_captured,gps_accuracy_m,routing_method,routing_confirmed,
-    routing_note,address_command_id
+    routing_note,address_command_id,gps_candidate_command_id,gps_candidate_division_id
   ) values (
     'Citizen report — ' || v_intake.incident_type,
     v_intake.incident_type,p_priority,v_intake.description,v_intake.written_address,
@@ -408,10 +408,23 @@ begin
     v_intake.created_at,'Reported',p_department,'Citizen',v_intake.anonymous,
     v_command.division_id,v_command.id,v_actor,
     (v_intake.latitude is not null),v_intake.gps_accuracy_m,
-    case when v_intake.latitude is not null then 'gps_reviewed' else 'manual_review' end,
+    case
+      when v_intake.candidate_source='gps_polygon' then 'gps_reviewed'
+      when v_intake.latitude is not null then 'gps_manual_review'
+      else 'manual_review'
+    end,
     true,
-    coalesce(nullif(btrim(p_review_note),''),'State Overwatch confirmed ' || v_command.name || ' Command from the citizen report location.'),
-    v_intake.candidate_command_id
+    coalesce(
+      nullif(btrim(p_review_note),''),
+      case
+        when v_intake.candidate_source='gps_polygon' then 'State Overwatch confirmed the GPS boundary candidate for ' || v_command.name || ' Command.'
+        when v_intake.latitude is not null then 'GPS coordinates were preserved; State Overwatch manually confirmed ' || v_command.name || ' Command because no validated polygon match was available.'
+        else 'GPS was unavailable; State Overwatch manually confirmed ' || v_command.name || ' Command from the written address.'
+      end
+    ),
+    case when v_intake.candidate_source='address_text' then v_intake.candidate_command_id else null end,
+    case when v_intake.candidate_source='gps_polygon' then v_intake.candidate_command_id else null end,
+    case when v_intake.candidate_source='gps_polygon' then v_intake.candidate_division_id else null end
   ) returning id into v_incident_id;
 
   update private.citizen_report_intake
@@ -453,7 +466,6 @@ begin
   );
 end;
 $function$;
-
 create or replace function public.reject_citizen_report(
   p_intake_id uuid,
   p_reason_code text,
