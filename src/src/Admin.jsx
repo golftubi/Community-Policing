@@ -24,7 +24,7 @@ const LNSC_ROLES = [
 ]
 
 const POLICE_ROLES = [
-  'Super Admin', 'Admin', 'Operations', 'Intelligence', 'Provost', 'Parade', 'Patrol Officer', 'Command Officer', 'Read-only Auditor',
+  'Operations', 'Intelligence', 'Provost', 'Parade', 'Patrol Officer', 'Command Officer', 'Read-only Auditor',
 ]
 
 const AUTHORITY_ROWS = [
@@ -333,7 +333,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
     orgLevel: profile.access_scope === 'officer' ? 'Command' : (profile.org_level || 'Command'),
     divisionId: profile.division_id || '',
     commandId: profile.command_id || '',
-    policeRole: profile.role === 'admin' ? 'Super Admin' : (profile.police_role || 'Operations'),
+    policeRole: profile.police_role || 'Operations',
     readOnly: profile.read_only || false,
   })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
@@ -399,7 +399,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
         <form onSubmit={handleSubmit} className="sheet-form">
           <label>
             Platform access role
-            <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value, policeRole: e.target.value === 'admin' ? 'Super Admin' : (['Super Admin', 'Admin'].includes(f.policeRole) ? 'Operations' : f.policeRole) }))}>
+            <select value={form.role} onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}>
               <option value="user">user</option>
               <option value="admin">admin — Command Center (unrestricted: all divisions, all departments)</option>
             </select>
@@ -460,12 +460,19 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
               )}
             </>
           )}
-          <label>
-            Police role (display label)
-            <select value={form.policeRole} onChange={(e) => setForm((f) => ({ ...f, policeRole: e.target.value }))}>
-              {(form.role === 'admin' ? ['Super Admin'] : POLICE_ROLES.filter((r) => !['Super Admin', 'Admin'].includes(r))).map((r) => <option key={r} value={r}>{r}</option>)}
-            </select>
-          </label>
+          {form.role === 'admin' ? (
+            <label>
+              Police role
+              <input value="Not applicable — platform owner" readOnly aria-readonly="true" />
+            </label>
+          ) : (
+            <label>
+              Police role (display label)
+              <select value={form.policeRole} onChange={(e) => setForm((f) => ({ ...f, policeRole: e.target.value }))}>
+                {POLICE_ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </label>
+          )}
           <label>
             Reason for access change (required)
             <textarea value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} minLength={10} required placeholder="Record the authorisation and operational reason (10–500 characters)." />
@@ -513,7 +520,7 @@ function UsersTab({ myScope }) {
               <td><span className={`badge ${u.role === 'admin' ? 'badge-active' : 'badge-inactive'}`}>{u.role}</span></td>
               <td className="topbar-sub">{authorityLabel(u.authority_level)}</td>
               <td className="topbar-sub">
-                {u.police_role || '—'}
+                {u.authority_level === 'super_admin' ? 'Not applicable — platform owner' : (u.police_role || '—')}
                 {u.read_only && <span className="badge badge-inactive" style={{ marginLeft: 6 }}>Read-only</span>}
               </td>
               <td className="topbar-sub">{u.authority_level === 'super_admin' ? 'Platform-wide control' : u.access_scope === 'full' ? 'Full unit access' : u.access_scope === 'officer' ? 'Restricted field access' : `${u.department || '—'} only`}</td>
