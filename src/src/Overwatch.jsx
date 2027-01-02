@@ -64,7 +64,7 @@ export default function Overwatch({ onNavigate }) {
     supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) return
       const { data: profile } = await supabase.from('profiles')
-        .select('role, org_level, division_name, command_name, access_scope')
+        .select('role, authority_level, org_level, division_name, command_name, access_scope, department')
         .eq('id', data.user.id).single()
       setScope(profile)
     })
@@ -72,7 +72,8 @@ export default function Overwatch({ onNavigate }) {
 
   const heading = (() => {
     if (!scope) return 'Operations Dashboard'
-    if (scope.role === 'admin' || scope.org_level === 'State') return 'State Overwatch'
+    if (scope.role === 'admin' || scope.authority_level === 'super_admin') return 'Super Admin — Platform Control'
+    if (scope.authority_level === 'state_overwatch' || scope.org_level === 'State') return 'State Overwatch'
     if (scope.org_level === 'Division') return `${scope.division_name || 'Division'} Overwatch`
     if (scope.org_level === 'Command') return `${scope.command_name || 'Command'} Overwatch`
     return 'Operations Dashboard'
@@ -80,7 +81,7 @@ export default function Overwatch({ onNavigate }) {
 
   const tierLabel = (() => {
     if (!scope) return ''
-    if (scope.role === 'admin') return 'Command Center — full access, all divisions, all departments.'
+    if (scope.role === 'admin' || scope.authority_level === 'super_admin') return 'Platform-owner controls — separate from the six operational Overwatch authority tiers.'
     if (scope.access_scope === 'full') return 'Full access — all departments within this unit.'
     if (scope.access_scope === 'department') return `${scope.department || 'Department'} only, within this unit.`
     return ''
