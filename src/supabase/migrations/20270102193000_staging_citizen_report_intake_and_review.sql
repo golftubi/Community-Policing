@@ -271,16 +271,17 @@ begin
   );
 
   insert into public.notification(
-    title,message,type,channel,is_emergency_broadcast,delivery_status,
-    audience_level,created_by
-  ) values (
+    user_id,title,message,type,channel,is_emergency_broadcast,delivery_status,created_by
+  )
+  select p.id::text,
     'New Citizen Portal report',
     v_reference || ' received. ' ||
       case when v_candidate_command is not null then 'Provisional location candidate recorded; State Overwatch review is required.'
            when p_latitude is not null then 'GPS captured but no validated Command boundary match is available; State Overwatch review is required.'
            else 'GPS unavailable; State Overwatch must verify the written address.' end,
-    'Incident','In-App',false,'Pending','State',null
-  );
+    'Incident','In-App',false,'Pending',null
+  from public.profiles p
+  where p.role='admin' or p.authority_level='state_overwatch';
 
   return jsonb_build_object(
     'status','received','reference',v_reference,
