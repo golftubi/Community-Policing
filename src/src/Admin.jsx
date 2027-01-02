@@ -524,7 +524,7 @@ function UsersTab({ myScope }) {
               )}
             </tr>
           ))}
-          {users.length === 0 && <tr><td colSpan={canManage ? 7 : 6} className="empty-row">No user accounts yet.</td></tr>}
+          {users.length === 0 && <tr><td colSpan={canManage ? 8 : 7} className="empty-row">No user accounts yet.</td></tr>}
         </tbody>
       </table>
       {editTarget && (
