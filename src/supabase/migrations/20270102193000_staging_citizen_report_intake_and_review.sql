@@ -369,7 +369,7 @@ begin
   ) then
     raise exception using errcode='42501',message='State Overwatch review authority required';
   end if;
-  if p_department not in ('Admin','Intelligence','Operations','Provost','Parade')
+  if p_department not in ('Admin','Intelligence','Operations')
      or p_priority not in ('Low','Medium','High','Critical') then
     raise exception using errcode='22023',message='Invalid department or priority';
   end if;
@@ -404,7 +404,7 @@ begin
     'Citizen report — ' || v_intake.incident_type,
     v_intake.incident_type,p_priority,v_intake.description,v_intake.written_address,
     v_intake.latitude,v_intake.longitude,v_intake.lga_text,'Lagos',
-    v_intake.created_at,'Reported',p_department,'Citizen Portal',v_intake.anonymous,
+    v_intake.created_at,'Reported',p_department,'Citizen',v_intake.anonymous,
     v_command.division_id,v_command.id,v_actor,
     (v_intake.latitude is not null),v_intake.gps_accuracy_m,
     case when v_intake.latitude is not null then 'gps_reviewed' else 'manual_review' end,
