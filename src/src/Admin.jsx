@@ -333,7 +333,7 @@ function EditAccessModal({ profile, onClose, onUpdated }) {
     orgLevel: profile.access_scope === 'officer' ? 'Command' : (profile.org_level || 'Command'),
     divisionId: profile.division_id || '',
     commandId: profile.command_id || '',
-    policeRole: profile.police_role || 'Operations',
+    policeRole: profile.role === 'admin' ? 'Super Admin' : (profile.police_role || 'Operations'),
     readOnly: profile.read_only || false,
   })
   const [status, setStatus] = useState({ state: 'idle', message: '' })
@@ -538,7 +538,7 @@ function RolesPermissionsTab() {
   return (
     <section className="table-wrap perm-table-wrap">
       <h3>Authority hierarchy and scope</h3>
-      <p className="topbar-sub">Super Admin is a separate platform-owner control role. The six Overwatch tiers are derived from organisational level and access tier; field officers remain restricted operational users.</p>
+      <p className="topbar-sub">Super Admin is a separate platform-owner control role. The six Overwatch tiers are derived from organisational level and access tier; field officers remain restricted operational users. Canonical departments: Admin, Intelligence, Operations, Provost and Parade.</p>
       <table>
         <thead>
           <tr><th>Authority</th><th>Geographic scope</th><th>Department coverage</th><th>Platform administration</th></tr>
