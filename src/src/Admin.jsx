@@ -516,7 +516,7 @@ function UsersTab({ myScope }) {
                 {u.police_role || '—'}
                 {u.read_only && <span className="badge badge-inactive" style={{ marginLeft: 6 }}>Read-only</span>}
               </td>
-              <td className="topbar-sub">{u.role === 'admin' ? 'Command Center' : u.access_scope === 'full' ? 'Full unit access' : u.access_scope === 'officer' ? 'Officer' : `${u.department || '—'} only`}</td>
+              <td className="topbar-sub">{u.authority_level === 'super_admin' ? 'Platform-wide control' : u.access_scope === 'full' ? 'Full unit access' : u.access_scope === 'officer' ? 'Restricted field access' : `${u.department || '—'} only`}</td>
               <td className="topbar-sub">{u.org_level || '—'}</td>
               <td className="topbar-sub">{u.command_name || u.division_name || (u.org_level === 'State' ? 'Statewide' : '—')}</td>
               {canManage && (
